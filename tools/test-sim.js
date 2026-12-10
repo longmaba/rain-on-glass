@@ -412,69 +412,50 @@ section('Sliding, beads, stamps');
 // ------------------------------------------------------------------------------------------
 section('wipe()');
 {
+  // The finger is in the room: it wipes the condensation on the inner face (the kind-1 fog stamp) and
+  // never touches the drops and droplets, which are rain on the outer face.
   const { sim } = makeSim(4, { rainIntensity: 0.6 });
   for (let f = 0; f < 15 * 60; f++) { sim.step(1 / 60); sim.consumeStamps(); sim.consumeEvents(); }
   const x0 = 0.6, y0 = 0.35, x1 = 1.1, y1 = 0.6, rad = 0.045;
-  const segDist = (px, py) => {
-    const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
-    const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2));
-    return Math.hypot(px - x0 - dx * t, py - y0 - dy * t);
+  const snap = () => {
+    const dl = sim.getDropletInstances(), dr = sim.getDropInstances();
+    return { v: dl.version, dl: Array.from(dl.data.subarray(0, dl.count * 8)), dr: Array.from(dr.data.subarray(0, dr.count * 8)) };
   };
-  const count = (inst, lo, hi) => { let n = 0; for (let i = 0; i < inst.count; i++) { const d = segDist(inst.data[i * 8], inst.data[i * 8 + 1]); if (d >= lo && d < hi) n++; } return n; };
-  const inBefore = count(sim.getDropletInstances(), 0, rad) + count(sim.getDropInstances(), 0, rad);
-  const edgeBefore = count(sim.getDropletInstances(), rad, rad + 0.006);
-  const v0 = sim.getDropletInstances().version;
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const before = snap();
   sim.wipe(x0, y0, x1, y1, rad);
   const st = sim.consumeStamps();
-  const inAfter = count(sim.getDropletInstances(), 0, rad) + count(sim.getDropInstances(), 0, rad);
-  const edgeAfter = count(sim.getDropletInstances(), rad, rad + 0.006);
-  ok(inBefore > 50, `region had water before the wipe (${inBefore})`);
-  ok(inAfter === 0, `wipe cleared every droplet/drop centre under the stroke (${inAfter} left)`);
-  ok(edgeAfter > edgeBefore, `water beaded along the stroke edges (${edgeBefore} -> ${edgeAfter})`);
+  const after = snap();
+  ok(before.dl.length > 0 && before.dr.length > 0, `glass had water before the wipe (${before.dl.length / 8} droplets, ${before.dr.length / 8} drops)`);
+  ok(same(before.dl, after.dl) && after.v === before.v, 'wipe leaves every droplet untouched (same instances, same version)');
+  ok(same(before.dr, after.dr), 'wipe leaves every drop untouched');
   const k1 = [];
   for (let i = 0; i < st.count; i++) if (st.data[i * 8 + 6] === 1) k1.push(Array.from(st.data.subarray(i * 8, i * 8 + 8)));
   ok(k1.length === 1 && Math.abs(k1[0][0] - x0) < 1e-6 && Math.abs(k1[0][3] - y1) < 1e-6 && Math.abs(k1[0][4] - rad) < 1e-6 && k1[0][5] === 1,
     'wipe emits exactly one kind=1 stamp with the stroke geometry');
-  ok(sim.getDropletInstances().version !== v0, 'wipe bumps the droplet version');
   // dab (zero-length stroke) and garbage
   sim.wipe(0.3, 0.3, 0.3, 0.3, 0.03);
   sim.wipe(NaN, 0, 1, 1, 0.1);
   sim.wipe(0, 0, 1, 1, Infinity);
-  let err = checkInstances(sim.getDropletInstances(), 'droplets', 16000) || checkInstances(sim.getDropInstances(), 'drops', 768);
+  const st2 = sim.consumeStamps();
+  let k1b = 0;
+  for (let i = 0; i < st2.count; i++) if (st2.data[i * 8 + 6] === 1) k1b++;
+  ok(k1b === 2, `a dab and a clamped-radius stroke stamp, a NaN stroke is ignored (${k1b} stamps)`);
+  const err = checkInstances(sim.getDropletInstances(), 'droplets', 16000) || checkInstances(sim.getDropInstances(), 'drops', 768);
   ok(!err, 'dab/garbage wipes keep state valid: ' + err);
-  console.log(`  in-stroke ${inBefore} -> ${inAfter}, edge band ${edgeBefore} -> ${edgeAfter}`);
+  ok(same(before.dr, snap().dr), 'drops still untouched after dabs and garbage strokes');
 }
 {
-  // A slow drag arrives from main.js as many short segments (>= 0.25 R each). The streak must stay
-  // clear: beads go to the edges, never back into the area the previous segments just wiped.
-  for (const seg of [0.0055, 0.0105]) {
-    const { sim } = makeSim(4, {});
-    for (let f = 0; f < 15 * 60; f++) { sim.step(1 / 60); sim.consumeStamps(); sim.consumeEvents(); }
-    const R = 0.022, y = 0.5, xa = 0.4, xb = 1.3;
-    let x = xa;
-    sim.wipe(x, y, x, y, R);
-    while (x < xb) { const nx = Math.min(xb, x + seg); sim.wipe(x, y, nx, y, R); x = nx; }
-    let inside = 0, edge = 0;
-    for (const inst of [sim.getDropletInstances(), sim.getDropInstances()]) {
-      for (let i = 0; i < inst.count; i++) {
-        const px = inst.data[i * 8], dy = Math.abs(inst.data[i * 8 + 1] - y);
-        if (px < xa + 0.1 || px > xb - 0.1) continue;
-        if (dy < 0.85 * R) inside++;
-        else if (dy < R + 0.006) edge++;
-      }
-    }
-    ok(inside === 0 && edge > 40, `slow drag (segments ${(seg / R).toFixed(2)} R) leaves the streak clear (${inside} inside, ${edge} edge beads)`);
-  }
-  // A stroke dragged off the glass (pointer capture) must not leave droplets far outside the domain.
+  // A long slow drag (many short segments from main.js) and a stroke dragged off the glass change
+  // nothing in the simulation either.
   const { sim } = makeSim(3, {});
   for (let f = 0; f < 600; f++) sim.step(1 / 60);
+  const n0 = sim.getDropletInstances().count, d0 = sim.getDropInstances().count;
+  let x = 0.4;
+  while (x < 1.3) { sim.wipe(x, 0.5, x + 0.0055, 0.5, 0.022); x += 0.0055; }
   sim.wipe(0.5, 0.5, 40, -30, 0.06);
-  let x = 1.0, y = 0.5;
-  for (let k = 0; k < 60; k++) { sim.wipe(x, y, x + 0.05, y - 0.02, 0.066); x += 0.05; y -= 0.02; }
-  const dl = sim.getDropletInstances();
-  let out = 0;
-  for (let i = 0; i < dl.count; i++) { const px = dl.data[i * 8], py = dl.data[i * 8 + 1]; if (px < -0.1 || px > ASPECT + 0.1 || py < -0.1 || py > 1.2) out++; }
-  ok(out === 0, `off-glass strokes leave no droplets outside the domain (${out})`);
+  ok(sim.getDropletInstances().count === n0 && sim.getDropInstances().count === d0,
+    `slow and off-glass strokes leave the water as it was (${n0} droplets, ${d0} drops)`);
 }
 
 // ------------------------------------------------------------------------------------------

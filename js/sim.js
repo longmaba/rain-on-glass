@@ -10,7 +10,7 @@
  * Two populations, both rendered as metaballs with the same 8-float instance format:
  *   DROPS    dynamic (pinned or sliding), up to MAX_DROPS, struct-of-arrays in a Float64Array
  *            (stride DS) so compaction is a single block copy.
- *   DROPLETS static micro-beads (condensation mist, spray satellites, trail beads, wipe beads),
+ *   DROPLETS static micro-beads (condensation mist, spray satellites, trail beads),
  *            up to params.maxDroplets. Stored *directly in instance format* (Float32Array stride 8)
  *            so getDropletInstances() never rebuilds anything, plus a doubly-linked spatial hash
  *            (cell 0.01) for O(1) insert/remove and cheap footprint queries.
@@ -24,7 +24,7 @@
  *    enter from the top); no droplet budget is spent off the glass. A pinned drop fed by an impact
  *    grows toward it (its far contact line stays put) instead of snapping to the centroid.
  *  - Mist: condensation adds droplets (power-law radii) until ~94 % of maxDroplets; after that it
- *    only re-nucleates cleared areas (old trails, wipes) at a reduced rate so they slowly re-mist,
+ *    only re-nucleates cleared areas (old trails) at a reduced rate so they slowly re-mist,
  *    and mostly not while a trail is still wet. Condensation appears at full size (no pop-in).
  *    Overlapping droplets coalesce (volume conserved); one that grows past PROMOTE_R becomes a drop.
  *  - Volume V ~ r^3 is conserved by every merge; position and velocity are volume-weighted.
@@ -393,69 +393,13 @@ window.RG = window.RG || {};
     if (n > 0) this._emitDropStamps();
   };
 
-  /** Finger stroke: clears droplets/drops under the capsule, beads ~40 % of the water along its edges. */
+  /** Finger stroke. The finger is in the room, so it only touches the INNER face of the pane: it wipes
+   *  the condensation there (the kind-1 stamp clears the mist and leaves a streaky film in the fog state)
+   *  and leaves every drop and droplet alone. They are rain on the OUTER face, out of reach. */
   Sim.prototype.wipe = function (x0, y0, x1, y1, radius) {
     if (!(isFinite(x0) && isFinite(y0) && isFinite(x1) && isFinite(y1))) return;
     radius = clamp(num(radius, 0.03), 0.002, 0.5);
-    this._evStep = 0;
     this._pushStamp(x0, y0, x1, y1, radius, 1, 1, this._rand());
-
-    const sdx = x1 - x0, sdy = y1 - y0;
-    const len2 = sdx * sdx + sdy * sdy;
-    const inv = len2 > 1e-14 ? 1 / len2 : 0;
-    const rad2 = radius * radius;
-    let removed = 0;
-
-    // Droplets under the stroke
-    const P = this._P, g = this._grid, head = this._pHead, nxt = this._pNext;
-    const cx0 = this._pcx(Math.min(x0, x1) - radius), cx1 = this._pcx(Math.max(x0, x1) + radius);
-    const cy0 = this._pcy(Math.min(y0, y1) - radius), cy1 = this._pcy(Math.max(y0, y1) + radius);
-    for (let cy = cy0; cy <= cy1; cy++) {
-      for (let cx = cx0; cx <= cx1; cx++) {
-        let j = head[cy * g.pw + cx];
-        while (j >= 0) {
-          const nj = nxt[j];
-          const o = j * PS;
-          const px = P[o] - x0, py = P[o + 1] - y0;
-          const tt = clamp((px * sdx + py * sdy) * inv, 0, 1);
-          const ex = px - sdx * tt, ey = py - sdy * tt;
-          if (ex * ex + ey * ey < rad2) {
-            const r = P[o + 2];
-            removed += r * r * r;
-            this._killDroplet(j);
-          }
-          j = nj;
-        }
-      }
-    }
-    // Drops under the stroke
-    const D = this._D;
-    for (let i = 0; i < this.nd; i++) {
-      const o = i * DS;
-      if (D[o + DEAD]) continue;
-      const px = D[o + X] - x0, py = D[o + Y] - y0;
-      const tt = clamp((px * sdx + py * sdy) * inv, 0, 1);
-      const ex = px - sdx * tt, ey = py - sdy * tt;
-      const rr = radius + 0.3 * D[o + R];
-      if (ex * ex + ey * ey < rr * rr) {
-        const r = D[o + R];
-        removed += r * r * r;
-        this._killDrop(i);
-      }
-    }
-    // A wiped streak stays wet: later drops prefer it.
-    const len = Math.sqrt(len2);
-    const nW = Math.min(400, 1 + Math.ceil(len / WET_CELL));
-    for (let k = 0; k <= nW; k++) {
-      const tt = k / nW;
-      this._writeWet(x0 + sdx * tt, y0 + sdy * tt, radius * 0.9);
-    }
-    // Compact first so the bead deposition sees a consistent drop grid.
-    this._compactDroplets();
-    this._compactDrops();
-    this._wipeBeads(x0, y0, x1, y1, radius, 0.4 * removed);
-    this._compactDroplets();
-    this._compactDrops();
   };
 
   Sim.prototype.getDropInstances = function () {
@@ -1291,7 +1235,7 @@ window.RG = window.RG || {};
       while (this._mistAcc >= 1 && guard++ < 256) {
         this._mistAcc -= 1;
         // Below the cap: condense anywhere. At the cap: only re-nucleate cleared areas (old
-        // trails, wipes), so they slowly re-mist instead of staying empty forever.
+        // trails), so they slowly re-mist instead of staying empty forever.
         this._spawnMist(this.np - this._npDead >= softCap);
       }
     } else {
@@ -1597,70 +1541,6 @@ window.RG = window.RG || {};
       this._dropContacts(i, sa, ca, r * (st - 1));
       D[o + GREW] = 0;
     }
-  };
-
-  /** Bead ~`budget` of water along both edges of a wipe stroke (and around a dab). */
-  Sim.prototype._wipeBeads = function (x0, y0, x1, y1, radius, budget) {
-    const mr = this._minR();
-    if (!(budget > mr * mr * mr)) return;
-    const sdx = x1 - x0, sdy = y1 - y0;
-    const len = Math.sqrt(sdx * sdx + sdy * sdy);
-    const t = this.t;
-    const maxR = 0.0045 * this.p.dropSize;
-    let placed = 0;
-    if (len < radius * 0.01) {
-      // dab (pointer down, zero-length segment): ring of beads around the circle. Only for a true
-      // dab: a slow drag arrives as many short segments (main.js sends >= 0.25 R pieces), and a ring
-      // around each of them drops its rear half into the streak the previous segment just cleared.
-      const circ = 2 * Math.PI * radius;
-      let rbm = Math.sqrt(budget * 2.4 / circ);
-      rbm = clamp(rbm, mr, maxR);
-      const n = Math.min(160, Math.max(3, Math.floor(circ / (2.4 * rbm))));
-      const a0 = this._rand() * 2 * Math.PI;
-      const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
-      for (let k = 0; k < n && budget > 0; k++) {
-        let rb = rbm * (0.6 + 0.8 * this._rand());
-        let v = rb * rb * rb;
-        if (v > budget) { rb = Math.cbrt(budget); v = budget; }
-        if (rb < mr * 0.5) break;
-        const a = a0 + (k + 0.3 * (this._rand() - 0.5)) * 2 * Math.PI / n;
-        const off = radius + rb * (0.2 + 0.9 * this._rand());
-        this._wipeBead(cx + Math.cos(a) * off, cy + Math.sin(a) * off, rb, t - GROWN);
-        budget -= v;
-      }
-      return;
-    }
-    const tx = sdx / len, ty = sdy / len, nx = -ty, ny = tx;
-    let rbm = Math.sqrt(budget * 2.4 / (2 * len));
-    rbm = clamp(rbm, mr, maxR);
-    for (let side = -1; side <= 1; side += 2) {
-      // each edge gets half the water (otherwise a clamped bead size could spend it all on one side)
-      let sideBudget = budget * 0.5;
-      // first bead within the segment even when it is shorter than the bead spacing (short drag pieces)
-      let s = this._rand() * Math.min(rbm * 2, len);
-      while (s <= len && sideBudget > 0 && placed < 400) {
-        // irregular ridge: mostly small beads, now and then a fat one
-        const u = this._rand();
-        let rb = rbm * (0.55 + 1.0 * u * u) * (this._rand() < 0.1 ? 1.7 : 1);
-        if (rb < mr) rb = mr;
-        let v = rb * rb * rb;
-        if (v > sideBudget) { rb = Math.cbrt(sideBudget); v = sideBudget; }
-        if (rb < mr * 0.5) break;
-        const off = radius + rb * (0.15 + 1.4 * this._rand() * this._rand());
-        this._wipeBead(x0 + tx * s + nx * side * off, y0 + ty * s + ny * side * off, rb, t - GROWN);
-        sideBudget -= v;
-        placed++;
-        s += rb * (1.9 + 2.8 * this._rand());
-      }
-    }
-  };
-
-  /** Place a wipe bead only on/near the glass. A stroke dragged off-screen (pointer capture) would
-   *  otherwise leave droplets far outside the domain that are never seen, never removed, and count
-   *  against maxDroplets. The caller still spends the budget, so its loops stay bounded. */
-  Sim.prototype._wipeBead = function (x, y, rb, birth) {
-    const g = this._grid;
-    if (x > g.gx0 && x < g.gx1 && y > g.gy0 && y < g.gy1) this._addDroplet(x, y, rb, birth);
   };
 
   RG.Sim = Sim;

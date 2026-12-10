@@ -14,9 +14,20 @@
  *     lookup into the SHARP scene: a convex drop flips and minifies the city (a tiny fisheye lens).
  *     The mip level follows the screen-space footprint of that lookup, so big drops show a crisp
  *     image and tiny beads an averaged colour (no sparkle aliasing).
+ *     sceneTex only covers the camera's FOV, but a drop sees ~+-40 deg. Lookups past its top edge show
+ *     the city-lit cloud deck (the lower part of each drop), past its bottom edge the dim street right
+ *     under the window (the upper part), never a mirrored copy of the frame.
+ *   - The camera only ever sees the curved surface from INSIDE the water, as a concave mirror. So the
+ *     room lamp shows up as the internally reflected ray Rroom heading back to the lamp: a glint on the
+ *     side of the drop AWAY from the lamp. A front-surface glint on the lamp's side would put the drop
+ *     on the room side of the glass. Lightning is outside: it only reaches the camera by transmission,
+ *     through the flash-lit deck seen in the lower part of each drop.
  *   - Outside drops: micro-droplet mist (blur + forward-scatter glow + desaturation + static
  *     micro-texture), cleared trails with a re-misting front and denser rim, a thin wet film with
- *     streaky refraction, glass dirt, and a faint reflection of the room on the inner glass face.
+ *     streaky refraction.
+ *   - Over everything (the inner, room-side face): glass dirt, a faint condensation haze, and the
+ *     unbent reflection of the room. The outer face adds its own reflection only where it is dry
+ *     (glass-water reflects ~10x less than glass-air).
  *
  * Field decode (see water.js): F = sum k, grad F exact, A = sum k * r * hs (hs < 1 thins receding tails).
  * The edge level T = (1 - 1/S^2)^3 is derived here from u_support (shared name and default with
@@ -64,17 +75,22 @@ uniform float u_dispersion;      // dispersion fringe strength
 uniform float u_edgeGlow;        // brightening of the compressed band inside the TIR rim
 uniform float u_fogWide;         // share of the mist's forward scatter in the very wide (10-30 deg) lobe
 uniform float u_mistBackscatter; // lamp light back-scattered by the mist (lit veil), linear HDR
+uniform float u_sceneExposure;   // the scene's own exposure (sceneTex is pre-multiplied by it)
+uniform float u_imageMode;       // 1 when a dropped image/video replaces the city (renderer)
+uniform float u_skyDeck;         // city-lit cloud deck above the frame, linear HDR (seen in drop bottoms)
+uniform float u_nearGround;      // street right under the window, linear HDR (seen in drop tops)
+uniform float u_innerHaze;       // inner-face condensation, as a fraction of the outer mist density
+uniform float u_wallGlow;        // lamp-lit wall behind the camera, as reflected by the pane (linear HDR)
 layout(location = 0) out vec4 o_color;
 
 const float FIELD_R_SCALE = 100.0;                         // must match water.js
 const vec3 LAMP_DIR = vec3(-0.5722, 0.5168, -0.6368);      // toward the room lamp: upper-left, behind the camera
 const vec3 LAMP_COL = vec3(1.0, 0.68, 0.40);
 const vec3 COOL_DIR = vec3(0.7400, -0.2000, -0.6422);      // faint cool source (a screen / other window)
-const vec3 LIGHTNING_DIR = vec3(0.0620, 0.7900, -0.6100);  // lightning: high above, toward the glass
 
 // Dim interior seen in reflections. d = unit direction INTO the room (z < 0). Linear HDR.
-// bulb: weight of the bare-bulb lobe. Drops pass 0: their lamp highlight is the analytic glint below, and
-// a second, reflected copy of the bulb smeared over the curved surface reads as polished chrome.
+// bulb: weight of the bare-bulb lobe. Drops pass 0: the bulb's image in a drop is the analytic glint
+// below (a sharp lobe on the same reflected direction), which antialiases with the drop's size.
 vec3 roomRadiance(vec3 d, float bulb) {
   float up = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
   vec3 c = vec3(0.014, 0.0125, 0.011) * (0.45 + 0.9 * up);                 // near-black walls, ceiling a bit lighter
@@ -85,6 +101,10 @@ vec3 roomRadiance(vec3 d, float bulb) {
   c += vec3(0.30, 0.45, 0.80) * 0.012 * cl * cl;
   return c * (1.0 + u_lightning * vec3(0.7, 0.85, 1.15));                  // the flash lights the room too
 }
+
+// Lookups into sceneTex through a drop: never fold vertically back into the frame (past its top and
+// bottom edges the deck / near-street terms take over), only sideways.
+vec2 sceneUV(vec2 p) { return vec2(p.x, clamp(p.y, 0.0, 1.0)); }
 
 // Equidistant fisheye coordinates of a direction: angle from +z along the azimuth (bounded at grazing).
 vec2 fisheye(vec3 d) {
@@ -146,19 +166,21 @@ void main() {
   float tir = 1.0 - smoothstep(-tirW, tirW, kk);               // antialiased TIR mask
 
   vec2 dev = (fisheye(Tdir) - fisheye(V)) * (u_lensK * u_refraction);
+  // Where the drop looks, in screen-height units, before the roll-off: > 1 is above the frame (the lower
+  // part of the drop looks up), < 0 below it. Beyond the frame the drop sees the deck / the near street.
+  float lookY = uv.y + dev.y;
   // sceneTex only covers the camera's FOV (beyond it are MIRRORED_REPEAT copies): roll the deviation off
-  // softly so rim lookups never wrap twice
+  // softly so rim lookups never wrap twice sideways, and never fold vertically (see sceneUV)
   float dm = length(dev);
   dev *= dm > 1e-6 ? 0.9 * tanh(dm / 0.9) / dm : 1.0;
   vec2 bgOff = dev * vec2(1.0 / aspect, 1.0);
   vec2 bgUV = uv + bgOff;
-  vec2 bgPx = bgUV * u_sceneSize;
+  vec2 bgPx = bgUV * u_sceneSize;                              // unclamped: continuous derivatives for the LOD
   vec2 ddx = dFdx(bgPx), ddy = dFdy(bgPx);
   float foot2 = max(dot(ddx, ddx), dot(ddy, ddy));
   float lod = clamp(0.5 * log2(max(foot2, 1e-8)) + u_dropLod, 0.0, 10.0);
 
-  vec3 Nc = vec3(N.xy, -N.z);                                  // camera-facing normal of the bump (glints)
-  vec3 dN = fwidth(Nc);
+  vec3 dN = fwidth(N);
   float nVar = dot(dN, dN);                                    // per-pixel normal spread -> specular AA
 
   // ---- fog state, wet film -------------------------------------------------------------------------
@@ -214,12 +236,15 @@ void main() {
   float pane = mix(1.25, 1.0, smoothstep(0.0, 0.2, edgeD)) * mix(1.12, 0.9, uv.y);
   float dens = u_fogAmount * (1.0 - clearEff) * (0.7 + 0.6 * low) * pane * (1.0 + micro);
   dens += u_fogAmount * 0.12 * cpart;                          // denser where half re-misted
+  dens *= 1.0 - 0.6 * wet;                                      // a film doesn't scatter like droplets
+  // the room-lit veil ignores the depletion halo below: a dark collar of missing back-scatter round every
+  // drop reads as a contact shadow, i.e. as a bead sitting on the room side of a lit surface
+  float dV = clamp(dens, 0.0, 1.0);
   // depletion halo: a resolved drop has swallowed the micro-droplets around it out to ~1.3 r (rhoN is the
   // normalised radius of an isolated drop recovered from F); 1-px mist droplets get none (no speckle holes)
   float rhoN = S * sqrt(max(1.0 - cbRaw, 0.0));
   float rPx0 = rLoc / pxSim;
   dens *= 1.0 - 0.75 * (1.0 - smoothstep(1.0, 1.3, rhoN)) * smoothstep(2.0, 4.0, rPx0);
-  dens *= 1.0 - 0.6 * wet;                                      // a film doesn't scatter like droplets
   dens = clamp(dens, 0.0, 1.25);
   float d1 = min(dens, 1.0);
 
@@ -239,11 +264,14 @@ void main() {
   // misted glass reads lighter than cleared trails even over the dark city.
   float lampGrad = 1.0 - smoothstep(0.0, 1.8, length(vec2((uv.x + 0.1) * aspect, uv.y - 1.15)));
   vec3 veil = (roomAmb + LAMP_COL * u_mistBackscatter * (0.35 + 0.65 * lampGrad)) * (roomGain * u_fogBrightness);
-  vec3 col = bok * tau + fogScat * ((1.0 - tau) * u_fogBrightness) + veil * d1;
+  // part of the room-lit veil belongs to the inner-face haze (composited over the drops further down)
+  float hz = clamp(u_innerHaze, 0.0, 0.3);
+  float veilOut = 1.0 - 3.0 * hz;
+  vec3 col = bok * tau + fogScat * ((1.0 - tau) * u_fogBrightness) + veil * (veilOut * dV);
   // pushed-aside micro-droplets pile up into a denser ridge just outside each trail: added on top (inside
   // the density it would just be clipped by the clamp), so the rim reads as a slightly lighter edge
   float rim = ridge * (1.0 - clear) * u_fogAmount;
-  col += (veil * 0.6 + fogScat * (0.15 * u_fogBrightness)) * rim;
+  col += (veil * (0.6 * veilOut) + fogScat * (0.15 * u_fogBrightness)) * rim;
   col = mix(col, vec3(luma(col)), 0.12 * d1);                  // multiple scattering mixes colours
   float sp = smoothstep(0.95, 1.0, hash12(floor(fragPx) + 3.1)) * m1;
   col += fogS * (sp * 0.35 * u_fogBrightness * d1);             // micro-droplets catching light (static)
@@ -264,14 +292,33 @@ void main() {
     float footMin = (eta - 1.0) * sTh * abs(u_lensK * u_refraction) * u_sceneSize.y / max(rPx, 0.5);
     float lodD = clamp(max(lod, log2(max(footMin, 1e-4)) + u_dropLod), 0.0, 10.0);
     vec3 img;
-    img.r = textureLod(u_sceneSharp, uv + bgOff * (1.0 - disp), lodD).r;
-    img.g = textureLod(u_sceneSharp, bgUV, lodD).g;
-    img.b = textureLod(u_sceneSharp, uv + bgOff * (1.0 + disp), lodD).b;
+    img.r = textureLod(u_sceneSharp, sceneUV(uv + bgOff * (1.0 - disp)), lodD).r;
+    img.g = textureLod(u_sceneSharp, sceneUV(bgUV), lodD).g;
+    img.b = textureLod(u_sceneSharp, sceneUV(uv + bgOff * (1.0 + disp)), lodD).b;
+    // Beyond the frame. The lower part of the drop looks UP past the frame's top edge, into the low cloud
+    // deck lit from below by the whole city: a smooth warm glow, never black, which flashes with lightning
+    // (the only way outdoor lightning reaches the camera through an outside drop). The upper part looks
+    // DOWN at the street right under the window: dim diffuse wet asphalt (the grazing mirror streaks that
+    // fill the frame's bottom rows only exist at grazing angles). Image mode has no such world beyond the
+    // picture: continue its own top / bottom rows instead.
+    float upW = smoothstep(1.0, 1.15, lookY);
+    float dnW = smoothstep(0.0, -0.15, lookY);
+    vec3 deck, street;
+    if (u_imageMode > 0.5) {
+      deck = textureLod(u_sceneSharp, vec2(bgUV.x, 0.99), 5.0).rgb;
+      street = textureLod(u_sceneSharp, vec2(bgUV.x, 0.01), 5.0).rgb;
+    } else {
+      float ex = max(u_sceneExposure, 0.0);
+      deck = (vec3(1.0, 0.64, 0.50) * u_skyDeck + vec3(0.55, 0.62, 1.0) * (0.2 * u_lightning)) * ex;   // tint + flash as scene.js skyGlow
+      street = (vec3(1.0, 0.85, 0.75) * u_nearGround + vec3(0.55, 0.62, 1.0) * (0.02 * u_lightning)) * ex;
+      street *= 0.7 + 0.6 * vnoise(vec2(bgUV.x * 9.0, lookY * 2.0));   // lamp pools along the pavement
+    }
     // compact lights keep their punch in the minified image: a finer tap restores only the HDR highlights
     // that the footprint mip averaged away (resolved drops only; beads keep their averaged colour)
     float lodF = max(lodD - 2.5, 0.0);
-    vec3 fine = textureLod(u_sceneSharp, bgUV, lodF).rgb;
-    img += max(fine - max(img, vec3(0.35)), vec3(0.0)) * (0.7 * smoothstep(3.0, 9.0, rPx));
+    vec3 fine = textureLod(u_sceneSharp, sceneUV(bgUV), lodF).rgb;
+    img += max(fine - max(img, vec3(0.35)), vec3(0.0)) * (0.7 * smoothstep(3.0, 9.0, rPx) * (1.0 - max(upW, dnW)));
+    img = mix(mix(img, deck, upW), street, dnW);
     vec3 absorb = vec3(0.955, 0.972, 0.982);                    // ~0.96 water transmission
 
     // Fresnel at the curved exit (Schlick on the air-side cosine: -> 1 at the critical angle)
@@ -283,10 +330,12 @@ void main() {
     // the squeezed band shows the whole scene compressed into a thin bright line
     // (sub-pixel for beads: there it would only brighten whichever pixel happens to sample it)
     vec3 trans = img * absorb * (1.0 - Fx) * (1.0 + 1.2 * u_edgeGlow * band * smoothstep(1.5, 4.0, rPx));
-    // Thin bright line inside the dark rim: the squeezed band images a wide solid angle of the scene, so it
-    // carries the very soft scene in the deviated direction (which picks the brighter side by itself).
+    // Thin bright line inside the dark rim: the squeezed band images a wide solid angle of the scene at the
+    // most grazing exit angles, so it carries the very soft scene in the fully deviated direction: the deck
+    // along the bottom inner rim, the dim street along the top one.
     // (img * (1 - Fx) above is ~0 there, so the band boost alone can't produce it.)
-    vec3 bandSrc = textureLod(u_sceneFog, uv + 0.5 * bgOff, 0.0).rgb;
+    vec3 bandSrc = textureLod(u_sceneFog, sceneUV(bgUV), 0.0).rgb;
+    bandSrc = mix(mix(bandSrc, deck, upW), street, dnW);
     trans += band * (1.0 - 0.5 * Fx) * (u_edgeGlow * 0.6) * bandSrc * absorb * smoothstep(3.0, 8.0, rPx);
 
     // internal reflection: either back out through the flat faces into the room, or trapped (rim)
@@ -302,28 +351,38 @@ void main() {
     refl = mix(img * absorb, refl, rdk) * (1.0 - 0.6 * max(u_rimDarkness - 1.0, 0.0));
     vec3 dc = trans + Fx * refl;
 
-    // specular glints off the curved surface (energy-normalised lobes widened by the per-pixel normal
-    // spread, so tiny beads get a dim soft glint instead of a flickering sub-pixel spark)
-    vec3 E = -V;
-    vec3 H = normalize(LAMP_DIR + E);
-    float nh = max(dot(Nc, H), 0.0);
-    const float SHIN = 1000.0;
+    // Room-lamp glint: the bulb's image in the concave mirror that the curved surface forms when seen from
+    // inside the water, i.e. where the internally reflected ray Rroom leaves through the flat faces toward
+    // the lamp. That is on the side of the drop AWAY from the lamp (lower right, ~0.36 r at 58 deg), never
+    // beyond ~0.49 r (further out the reflection is trapped). Rroom turns ~3.4x as fast as the normal (a
+    // front-surface reflection: 2x), so the lobe is tighter in N and its AA widening larger. Energy-
+    // normalised and widened by the per-pixel normal spread, so tiny beads get a dim soft glint instead
+    // of a flickering sub-pixel spark.
+    const float SHR = 250.0;                                       // Phong on R (~ Blinn 1000 on H)
     // resolved drops (>= ~10 px) get a crisp, clipped 1-3 px image of the bulb; beads keep the soft dim lobe
     float gRes = smoothstep(4.0, 10.0, rPx);
-    float shE = SHIN / (1.0 + SHIN * nVar * mix(0.35, 0.12, gRes));
-    float glint = pow(nh, shE) * (shE + 2.0) / (SHIN + 2.0);
-    float sheen = pow(nh, 16.0);
-    dc += LAMP_COL * (u_specular * (mix(6.0, 18.0, gRes) * glint + 0.008 * sheen));   // u_specular alone controls glints
-    vec3 Hl = normalize(LIGHTNING_DIR + E);
-    float nl = max(dot(Nc, Hl), 0.0);
-    const float SHL = 120.0;
-    float shL = SHL / (1.0 + SHL * nVar * 0.35);
-    dc += vec3(0.72, 0.84, 1.0) * (u_lightning * u_specular * 1.6 * pow(nl, shL) * (shL + 2.0) / (SHL + 2.0));
+    float shR = SHR / (1.0 + SHR * 11.7 * nVar * mix(0.35, 0.12, gRes));
+    float rl = max(dot(Rroom, LAMP_DIR), 0.0) * (1.0 - trapped);
+    float glint = pow(rl, shR) * (shR + 2.0) / (SHR + 2.0);
+    dc += LAMP_COL * (u_specular * 0.9 * mix(6.0, 18.0, gRes) * glint);   // 0.9: through the inner face twice
 
     // Beads at the 1.2 px clamp are really ~1 px or smaller: weight them by their approximate true area
     // fraction (the clamp stays for stable antialiasing) so they don't read as dark '+' pepper.
     col = mix(col, dc, cov * mix(0.5, 1.0, smoothstep(1.0, 2.2, rPx)));
   }
+
+  // ======== everything below is on the INNER (room-side) face of the pane: over the drops ========
+
+  // ---- inner-face condensation: a thin haze the drops and trails are seen through. Heavier near the cold
+  // frame and low on the pane; only a finger (fog-state A) clears it. Same energy-conserving form as the
+  // outer mist, so it softens the drops toward the scattered city light and lifts them with the room-lit
+  // veil that the outer mist gave up above.
+  float innerClear = smoothstep(0.1, 0.6, fs.a);
+  float dIn = hz * u_fogAmount * pane * (0.75 + 0.5 * low) * (1.0 - innerClear);
+  // (a thin film scatters less forward than the outer mist: a stronger forward term would lift the drop
+  // rims in front of bright lights toward milky glass)
+  float tauIn = exp(-0.8 * dIn);
+  col = col * tauIn + fogScat * ((1.0 - tauIn) * u_fogBrightness) + veil * (4.0 * dIn);
 
   // ---- glass dirt (inner face: over everything) --------------------------------------------------
   float smudge = smoothstep(0.52, 0.82, fbm(pSim * 2.1 + 3.7, 4));
@@ -336,7 +395,10 @@ void main() {
   float speck = step(0.993, hs.x) * (1.0 - smoothstep(0.35, 1.3, sd));
   float dirtAmt = u_dirt * (0.55 * smudge + 0.6 * streak);
   col *= 1.0 - 0.08 * dirtAmt;
-  col += dirtAmt * (bok * 0.25 + fogS * 0.15 + roomAmb * (0.4 * roomGain));   // dirt film: haze lit by what's behind
+  // dirt film: haze lit by what's behind it, and from the room side by the lamp (that part crosses the drops
+  // unchanged, so the smudges read as sitting in front of them)
+  vec3 roomLit = (roomAmb * 0.4 + LAMP_COL * (u_mistBackscatter * (0.35 + 0.65 * lampGrad))) * roomGain;
+  col += dirtAmt * (bok * 0.25 + fogS * 0.15 + roomLit);
   col += (speck * u_dirt) * (fogS * 1.2 + roomAmb * (2.0 * roomGain));   // dust specks catch light
   // dried water-spot rings (mineral residue), ~3-9 px: only read where a bright disc lights them from behind
   // (centres in [0.2, 0.8] of a cell, reach <= 0.45 + 1.5 px < 0.55 cell: only the 2x2 nearest cells matter)
@@ -352,13 +414,23 @@ void main() {
       ring = max(ring, step(0.7, hr.z) * (1.0 - smoothstep(0.0, ringW, e)));   // branch-free
     }
   }
-  col += u_dirt * 0.6 * ring * (bok * 0.35 + fogS * 0.1);
+  // (rain residue: on the OUTER face, so hidden under live drops and seen through the inner haze)
+  col += u_dirt * 0.6 * ring * (bok * 0.35 + fogS * 0.1) * ((1.0 - cov) * tauIn);
 
-  // ---- faint room reflection on the glass (both faces, ~4-8%) -----------------------------------
+  // ---- faint room reflection on the glass (~4-8%) --------------------------------------------------
+  // Inner face (glass-air, ~4%): always, unbent by the drops, over everything. The outer face adds another
+  // ~4% (after the inner one: 0.6 of the 1.6 below) where it is dry, but glass-water reflects only ~0.4%,
+  // so under drops and the wet film the reflection drops to ~2/3. Seen through the drops' outlines, both
+  // say the water is behind the pane.
   float om5 = 1.0 - clamp(V.z, 0.0, 1.0);
   float Fg = 0.04 + 0.96 * om5 * om5 * om5 * om5 * om5;
-  col *= max(1.0 - 1.6 * Fg, 0.0);                                       // transmitted through both faces
-  col += roomRadiance(vec3(V.xy, -V.z), 1.0) * (roomGain * Fg * 1.6);
+  float faceK = 1.0 + 0.6 * mix(1.0, 0.1, max(cov, 0.8 * wet));
+  col *= max(1.0 - faceK * Fg, 0.0);                                     // transmitted through both faces
+  // the room behind the camera, as the pane mirrors it (out of focus): dark walls, and the wall the lamp
+  // lights, upper left (the flash lights it too)
+  vec2 lq = (pSim - vec2(0.15 * aspect, 0.95)) / vec2(0.55, 0.45);
+  vec3 wall = LAMP_COL * (u_wallGlow * exp(-dot(lq, lq))) * (1.0 + u_lightning * vec3(0.7, 0.85, 1.15));
+  col += (roomRadiance(vec3(V.xy, -V.z), 1.0) + wall) * (roomGain * Fg * faceK);
 
   o_color = vec4(max(col, vec3(0.0)), 1.0);
 }
@@ -375,6 +447,12 @@ void main() {
         u_edgeGlow: 1.0,
         u_fogWide: 0.6,
         u_mistBackscatter: 0.006,
+        u_imageMode: 0,               // set by the renderer
+        u_sceneExposure: 1,           // from the 'sceneBrightness' param
+        u_skyDeck: 0.05,              // vs scene.js skyGlow: 0.093 at the horizon, ~0.02 at the frame top
+        u_nearGround: 0.012,
+        u_innerHaze: 0.15,
+        u_wallGlow: 0.22,
       },
     },
   };

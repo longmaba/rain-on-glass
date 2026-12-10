@@ -18,8 +18,12 @@ that renders out of focus.
    Distant point lights appear as tiny sharp sparkles inside drops. (A drop's focal length is a few mm,
    so its image forms near the glass plane and is in focus for a camera focused on the glass.)
 3. **Drop edges go dark.** Steep slopes cause total internal reflection and strong refraction, which
-   gives a dark rim. There's a thin bright line just inside it, and a small specular glint from the
-   room light near the top of each drop.
+   gives a dark rim. There's a thin bright line just inside it. The drops are on the OUTSIDE face, so
+   the camera sees their curved surface only from inside the water, as a concave mirror: the room
+   light's small glint sits on the side of each drop AWAY from the lamp (a glint on the lamp's side
+   would put the drop on the room side of the glass). Lightning (outside) shows only through the drop,
+   as the lit clouds in its lower part. Anything on the inner face (reflection, smudges) lies unbent
+   over the drops.
 4. **Drop shapes are irregular** because pinned contact lines don't form perfect circles. Big drops
    sag. **Sliding drops are teardrops** (fat leading edge at the bottom, tapered tail) and leave a
    **trail of tiny beads**.
@@ -150,7 +154,7 @@ const sim = new RG.Sim({ seed: 1 });
 sim.resize(aspect, heightPx)   // sim x∈[0,aspect], y∈[0,1]; heightPx = field target height (for min-radius clamps ≥ ~1.2px)
 sim.setParams(params)          // reads: rainIntensity dropSize slideThreshold slideSpeed trailAmount mistRate maxDroplets wind
 sim.step(dt)                   // seconds (caller pre-multiplies timeScale, clamps ≤0.1); fixed internal substeps; deterministic per seed
-sim.wipe(x0, y0, x1, y1, radius) // finger stroke segment: removes droplets/drops under it, beads water along the edges, emits kind=1 stamp
+sim.wipe(x0, y0, x1, y1, radius) // finger stroke segment (inner face): emits a kind=1 stamp only; drops and droplets are outside and stay
 sim.reset()
 sim.getDropInstances()     // → { data: Float32Array, count }               (stride 8)
 sim.getDropletInstances()  // → { data: Float32Array, count, version }      (stride 8; version++ whenever changed)

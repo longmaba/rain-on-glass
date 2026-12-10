@@ -15,9 +15,10 @@
 //
 //  Controls
 //    Mouse drag        : wipes a finger stroke from where the button went down
-//                        to the cursor: mist and drops go, faint water streaks
-//                        stay, beads along the edges swell. (One pass can't
-//                        remember the path, so the stroke is straight.) Plain
+//                        to the cursor. The finger is in the room, so it only
+//                        wipes the mist off the glass (faint water streaks
+//                        stay); the drops are outside and stay put. (One pass
+//                        can't remember the path, so the stroke is straight.) Plain
 //                        Shadertoy can't tell when the button went up, so the
 //                        glass comes back when you release. A host that defines
 //                        WIPE_FADE_UNIFORM and sets iMouseUpTime gets a gradual
@@ -285,6 +286,10 @@ vec3 skyColor(vec2 p)
     float k = smoothstep(0.38, 1.1, p.y);
     vec3 c = mix(vec3(0.11, 0.05, 0.022), vec3(0.006, 0.008, 0.016), sqrt(k));
     c *= 0.55 + 0.9 * cl * cl;
+    // Only drops look above the frame (their lower part looks up, up to ~40 deg): there the low deck
+    // overhead, lit from below by the whole city, is a warm glow, not black. A black drop bottom under
+    // a lit top reads as an opaque bead lit from above, i.e. on the room side of the glass.
+    c = mix(c, vec3(0.06, 0.028, 0.013) * (0.75 + 0.5 * cl), smoothstep(1.0, 1.2, p.y));
     float nearBolt = exp(-abs(p.x / gAspect - gFlashX) * 2.2);
     c += gFlash * vec3(0.42, 0.47, 0.7) * (0.2 + 0.8 * nearBolt) * (0.2 + 1.8 * cl * cl)
        * smoothstep(0.25, 0.85, p.y);
@@ -550,6 +555,7 @@ vec3 city(vec2 p)
 vec3 veil(vec2 p)
 {
     vec3 sky = mix(vec3(0.07, 0.035, 0.018), vec3(0.008, 0.01, 0.018), smoothstep(0.3, 1.1, p.y));
+    sky = mix(sky, vec3(0.04, 0.02, 0.01), smoothstep(1.0, 1.2, p.y));   // the deck overhead (see skyColor)
     float band = exp(-(p.y - 0.3) * (p.y - 0.3) * 18.0);
     float lampsX = 0.55 + 0.45 * sin(p.x / 0.7 * TAU - 1.0);   // rough lamp spacing
     vec3 street = vec3(1.0, 0.55, 0.28) * 0.07 * band * (0.6 + 0.6 * lampsX);
@@ -662,10 +668,10 @@ float wipeDist(vec2 c)
 }
 
 // Size factor for a bead of radius r and age 'age' at c. 0 = picked up by a
-// drop or the wipe, regrowing as the track mists over; also 0 while a
-// sliding drop touches it (it has merged into the drop). Beads just outside
-// a track or wipe edge swell (up to x1.7) with the water pushed aside, then
-// shrink back on the same timescale.
+// drop, regrowing as the track mists over; also 0 while a sliding drop
+// touches it (it has merged into the drop). Beads just outside a track edge
+// swell (up to x1.7) with the water pushed aside, then shrink back on the
+// same timescale. (The finger wipe never touches beads: they are outside.)
 float sweep(vec2 c, float r, float age)
 {
     float f = 1.0, g = 1.0;
@@ -685,12 +691,6 @@ float sweep(vec2 c, float r, float age)
     }
     for (int i = gZero; i < 4; i++)
         if (distance(c, gHead[i].xy) < gHead[i].z + r) f = 0.0;
-    if (age > gWipeAge) {
-        float ed = wipeDist(c) - gWipeR;
-        float k = smoothstep(gRegrow0, gRegrow1, gWipeAge);
-        if (ed < 0.3 * r) f = min(f, k);
-        else if (ed < 0.012) g = max(g, 1.0 + 0.7 * (1.0 - ed / 0.012) * (1.0 - k));
-    }
     return f * g;
 }
 
@@ -951,8 +951,6 @@ void slideColumn(inout vec4 F, inout vec3 fog, vec2 p, float ci, float colW, vec
             float rb = A.x * (tiny ? mix(0.06, 0.16, hb.z) : mix(0.1, 0.34, hb.z * hb.z)) * fade
                      * smoothstep(sj + 1.6 * A.x, sj + 2.6 * A.x, s);   // left as the tail passes
             vec2 cb = vec2(pathX(sj, A, B.w) + (hb.y - 0.5) * (tiny ? 1.1 : 0.7) * A.x, A.y - sj);
-            float ageB = (s - sj) * B.x / B.y;             // ~ seconds since it was left
-            if (ageB > gWipeAge && wipeDist(cb) < gWipeR) rb *= smoothstep(gRegrow0, gRegrow1, gWipeAge);
             vec2 db = p - cb;
             if (rb < 2e-5 || dot(db, db) > 2.0 * rb * rb) continue;
             float sy2 = db.y < 0.0 ? 0.87 : 1.0;
@@ -1103,22 +1101,39 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
         // room, with a little of the city leaking round from the far side
         vec3 refl = Vp * 0.22 + 0.0015;
         // thin bright line just inside the dark rim: rays near the critical
-        // angle graze out at large deviation and pick up the wide-angle glow
+        // angle graze out at the widest angles and pick up the wide-angle glow
+        // there: the lit deck along the bottom of the drop, little at the top
         float line = smoothstep(0.0, 0.05, kq) * (1.0 - smoothstep(0.05, 0.25, kq));
-        vec3 wide = useChannel ? channelSample(p + dev * 0.3, channelLod(0.3)) * 0.7 : veil(p + dev * 0.3);
+        vec3 wide = useChannel ? channelSample(p + dev * 0.3, channelLod(0.3)) * 0.7 : veil(p + dev * REFRACT_DIST);
         vec3 dropCol = (1.0 - fr) * img * vec3(0.9, 0.95, 0.97) + fr * refl + line * wide * 2.2;
-        // room lamp glint: the convex surface as seen from the camera side
-        vec3 nc = normalize(vec3(-grad, -1.0));
-        vec3 H = normalize(normalize(vec3(-0.32, 0.55, -1.0)) + vec3(0.0, 0.0, -1.0));
-        float ndh = max(dot(nc, H), 0.0);
-        float fs = 0.02 + 0.98 * pow(1.0 - max(-nc.z, 0.0), 5.0);
-        dropCol += SPECULAR * vec3(1.0, 0.86, 0.68) * (pow(ndh, 900.0) * 45.0 + pow(ndh, 60.0) * 0.6) * (fs + 0.03);
+        // room lamp glint. The drop is on the OUTSIDE face, so the camera only
+        // sees its curved surface from inside the water, as a concave mirror:
+        // the lamp shows where the internally reflected ray leaves through the
+        // flat glass toward the lamp, on the side of the drop AWAY from the lamp
+        // (a glint on the lamp's side would put the drop on the room side).
+        vec3 Rw = reflect(vec3(0.0, 0.0, 1.0), n);
+        vec2 rxy = Rw.xy * IOR;                                 // back out through the flat glass
+        float esc = step(Rw.z, 0.0) * (1.0 - smoothstep(0.9, 1.0, length(rxy)));   // else trapped
+        vec3 Rroom = vec3(rxy, -sqrt(max(1.0 - dot(rxy, rxy), 0.0)));
+        float rl = max(dot(Rroom, normalize(vec3(-0.32, 0.55, -1.0))), 0.0);
+        dropCol += SPECULAR * vec3(1.0, 0.86, 0.68) * (pow(rl, 225.0) * 45.0 + pow(rl, 15.0) * 0.6) * (fr + 0.03) * esc;
         col = mix(outside, dropCol, cov);
     }
 
-    // ---- faint reflection of the dark room on the pane (a lamp up-left)
+    // ---- everything below is on the INSIDE of the pane, over the drops.
+    // A thin condensation haze the drops and their tracks are seen through
+    // (only the finger clears it): it softens them a little toward the
+    // scattered city light and lifts them with the dim room light.
+    float mistIn = FOG * 0.12 * (0.62 + 0.5 * mistN) * (1.0 + 0.3 * smoothstep(0.4, 0.0, p.y)) * (1.0 - wipe);
+    float tauIn = exp(-0.8 * mistIn);
+    col = col * tauIn + Vp * (1.0 - tauIn) + mistIn * vec3(0.004, 0.0036, 0.0034) * 2.0;
+
+    // ---- faint reflection of the dark room on the pane (a lamp up-left).
+    // The inner face reflects everywhere; the outer face only where it is
+    // dry (glass-water reflects ~10x less than glass-air), so the reflection
+    // dims to ~2/3 over the drops, unbent: the drops are behind it.
     vec2 lq = (p - vec2(0.22 * gAspect, 0.86)) / vec2(0.35, 0.28);
-    col += ROOM_REFLECT * (vec3(1.0, 0.72, 0.45) * 0.05 * exp(-dot(lq, lq)) + vec3(0.0025, 0.0023, 0.0022));
+    col += ROOM_REFLECT * (vec3(1.0, 0.72, 0.45) * 0.05 * exp(-dot(lq, lq)) + vec3(0.0025, 0.0023, 0.0022)) * mix(1.0, 0.66, cov);
 
     // ---- camera: exposure, vignette, ACES, grain, sRGB
     col *= EXPOSURE;

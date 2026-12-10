@@ -34,7 +34,7 @@ window.RG = window.RG || {};
   // Pass-specific uniforms. They are reset to undefined before every pass so a value never leaks into a
   // later pass (programs then fall back to their spec defaults instead).
   const PASS_KEYS = ['u_srcLod', 'u_radius', 'u_srcSize', 'u_srcTexel', 'u_fieldRes', 'u_pxPerUnit',
-    'u_texel', 'u_fogRes', 'u_fieldTexel', 'u_sceneSize', 'u_imageAspect'];
+    'u_texel', 'u_fogRes', 'u_fieldTexel', 'u_sceneSize', 'u_imageAspect', 'u_imageMode'];
 
   const BLOOM_LEVELS = 6;           // W/2 ... W/64
   const IMAGE_MAX_SIDE = 4096;      // larger drops/images are downscaled once on upload
@@ -646,6 +646,7 @@ window.RG = window.RG || {};
       this._target(t.hdr);
       u.u_fieldTexel = t.field.texel;
       u.u_sceneSize = t.scene.size;
+      u.u_imageMode = this._imageValid ? 1 : 0;   // what the drops see beyond the frame
       c[0][1] = t.field;
       c[1][1] = this.fogCur;
       c[2][1] = t.scene;

@@ -14,16 +14,16 @@ On Windows, the first load spends about 5 s compiling shaders. Chrome caches the
 | Layer | How |
 |---|---|
 | **Drops** | A CPU particle simulation (`js/sim.js`). Rain impacts follow a power-law size distribution and spray satellite droplets. Drops stay pinned until gravity beats contact-angle hysteresis, then slide in stick-slip motion over a friction field. Drops prefer pre-wetted paths, merge while conserving volume, absorb the droplets they sweep up, and leave beaded trails. |
-| **Mist** | Thousands of static micro-droplets plus a persistent fog-state texture. Sliding drops clear paths through it, which slowly re-mist with a noisy front. A finger wipe clears it and leaves beads along the stroke edges. |
+| **Mist** | Thousands of static micro-droplets plus a persistent fog-state texture. Sliding drops clear paths through it, which slowly re-mist with a noisy front. A finger wipe clears the mist and leaves faint streaks. The finger is in the room and the drops are outside, so it never touches them. A thin condensation haze on the inside of the pane lies over the drops and trails; only the finger clears it. |
 | **Water surface** | Every drop and droplet is splatted as an anisotropic, irregular teardrop metaball with an exact analytic gradient. The composite decodes this into a spherical-cap surface with a real contact angle. |
-| **Optics** | Each pixel is ray-traced through glass and water using Snell's law with total internal reflection. This produces the sharp, inverted, fisheye image of the city inside each drop, the dark TIR rim with a thin bright line inside it, Fresnel, room-lamp glints, and subtle dispersion. |
+| **Optics** | The drops sit on the outside of the pane. Each pixel is ray-traced through the glass and then the water, using Snell's law with total internal reflection. This produces the sharp, inverted, fisheye image of the city inside each drop: its lower part shows the city-lit clouds above the frame, its upper part the street below. It also produces the dark TIR rim with a thin bright line inside it, Fresnel, and subtle dispersion. The room lamp's glint is its reflection inside the drop's curved surface, so it sits on the side away from the lamp. The room's reflection on the pane lies unbent over the drops. |
 | **Behind the glass** | A traced 3D night-city boulevard in HDR, with lit windows, traffic, signals, neon, and wet-street reflections. It goes through a physically based lens defocus (disc bokeh with cat's-eye vignetting and slight longitudinal chromatic aberration) and a very soft scatter blur for the mist. |
 | **Camera** | Bloom (Karis-filtered CoD chain), lateral chromatic aberration, natural vignette, ACES tonemapping, and luminance-dependent film grain. |
-| **Extras** | Lightning (multi-pulse flicker that lights the clouds, the room and the drop glints) and procedural WebAudio rain with glass ticks and thunder. You can drop in an image or video to use as the background. |
+| **Extras** | Lightning (multi-pulse flicker that lights the clouds, the room, and the clouds seen in the lower part of each drop) and procedural WebAudio rain with glass ticks and thunder. You can drop in an image or video to use as the background. |
 
 ## Controls
 
-- **Drag** on the glass to wipe it with a finger.
+- **Drag** on the glass to wipe the mist off with a finger. The drops are on the outside, so they stay.
 - **Drop an image or video** onto the page to see it through the window.
 - **H** hides the controls, **Space** pauses, **F** goes fullscreen, **L** triggers lightning, **R** resets.
 - The panel has presets (Night drizzle, Downpour, After the storm, Fogged window, Windy squall) and every parameter.
