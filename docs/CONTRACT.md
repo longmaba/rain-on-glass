@@ -29,9 +29,11 @@ that renders out of focus.
    **trail of tiny beads**.
 5. **Motion is stick-slip.** Drops hesitate, then lurch. They prefer already-wet paths, merge on
    contact (volume is conserved, so they accelerate), and wander laterally. Small drops never move.
-6. **Mist and fog.** A dense layer of micro-droplets scatters light, softening and lifting the
-   background. Trails cleared by sliding drops are crisp at first and slowly re-mist with a noisy
-   front. There's a slightly denser rim at the edge of each cleared trail.
+6. **Mist and fog.** Two layers. Outside, a light mist of micro-droplets sits on the same face as
+   the drops; trails cleared by sliding drops are crisp at first and slowly re-mist with a noisy
+   front, with a slightly denser rim at the edge of each trail. Inside, room-side condensation sits
+   IN FRONT of the drops: it blurs and veils everything behind it, drops included. Only a finger
+   clears it, and the wiped patch fogs back over from its edges.
 7. **Size distribution:** many tiny droplets, fewer medium ones, a few large ones (power law).
 8. **Camera:** highlights bloom, plus subtle chromatic aberration, film grain, vignette, and ACES
    tonemapping. HDR everywhere until the final pass.
@@ -48,7 +50,7 @@ js/shaders/common.js  integrator    RG.shaders.common = { header, lib, fullscree
 js/shaders/scene.js   scene agent   RG.shaders.scene  = { city, image }
 js/shaders/blur.js    scene agent   RG.shaders.blur   = { bokeh, down, up }
 js/shaders/water.js   optics agent  RG.shaders.water  = { field, fogUpdate, stamp }
-js/shaders/glass.js   optics agent  RG.shaders.glass  = { composite }
+js/shaders/glass.js   optics agent  RG.shaders.glass  = { composite, inner }
 js/shaders/post.js    app agent     RG.shaders.post   = { bloomPrefilter, bloomDown, bloomUp, final }
 js/gl.js              app agent     RG.GL helpers
 js/sim.js             sim agent     RG.Sim
@@ -129,15 +131,18 @@ otherwise show an error), LINEAR filtering, CLAMP_TO_EDGE unless noted.
 | 4 | Water field | `water.field` | `fieldTex` (W·waterResolution × H·…), cleared to (0,0,0,0) each frame | none | `u_fieldRes` (vec2 px), `u_pxPerUnit` (float, field px per sim unit = fieldHeightPx) | **blend ONE, ONE, FUNC_ADD**; droplets drawn, then drops |
 | 5 | Fog update | `water.fogUpdate` | ping-pong `fogA/fogB` (W/2×H/2) | `u_prev` | `u_texel` (1/size) | no blend |
 | 6 | Fog stamps | `water.stamp` | same fog target as pass 5 just wrote | none | `u_fogRes` (vec2 px) | **blend equation MAX** (`gl.blendEquation(gl.MAX)`, func irrelevant) |
-| 7 | Composite | `glass.composite` | `hdrTex` (W×H) | `u_field`, `u_fogState`, `u_sceneSharp` (=sceneTex, mipmapped), `u_sceneBokeh`, `u_sceneFog` (=fogBlurTex) | `u_fieldTexel` (1/field size), `u_sceneSize` (vec2 px of sceneTex lvl0) | no blend |
+| 7 | Composite (outer face) | `glass.composite` | `outerTex` (W×H); alpha = wet cover | `u_field`, `u_fogState`, `u_sceneSharp` (=sceneTex, mipmapped), `u_sceneBokeh`, `u_sceneFog` (=fogBlurTex) | `u_fieldTexel` (1/field size), `u_sceneSize` (vec2 px of sceneTex lvl0) | no blend |
+| 7b | Outer blur | `blur.down` ×2 then `blur.up` | down: W/2, W/4; up: `outerBlurTex` (W/2×H/2) | `u_src` (+ `u_base` for up) | `u_srcTexel` | no blend |
+| 7c | Inner face | `glass.inner` | `hdrTex` (W×H) | `u_outer` (=outerTex), `u_outerBlur`, `u_fogState`, `u_sceneSharp`, `u_sceneFog` | none | no blend |
 | 8 | Bloom | `post.bloomPrefilter` → `post.bloomDown`×N → `post.bloomUp`×N | W/2 … W/64 chain | `u_src` (+ `u_base` for up: the next-larger level to add onto) | `u_srcTexel` | no blend |
 | 9 | Final | `post.final` | default framebuffer (W×H) | `u_hdr`, `u_bloomTex` | none | no blend |
 
-**Fog state texture** (passes 5–7): `R = clear` (0 = fully misted, 1 = fully clear), `G = wet`
-(water film from a recent trail, 0..1, decays), `B = edge` (optional, owner's choice), `A` unused.
-Initial state: all zero (fully misted). `fogUpdate` decays R and G over time (re-misting with a noisy
-front; rate ∝ `u_refogSpeed`; G dries faster). Stamps write `max(current, stamp)`, so writing a
-higher R or G clears.
+**Fog state texture** (passes 5–7c): `R = clear` of the outer mist (0 = fully misted, 1 = fully
+clear), `G = wet` (water film from a recent trail, 0..1, decays), `B = edge` (optional, owner's
+choice), `A = clear` of the inner condensation. Drop trails write R/G/B only; finger wipes write A
+only. Initial state: all zero (fully misted). `fogUpdate` decays R, G and A over time (re-misting
+with a noisy front; rate ∝ `u_refogSpeed`; G dries faster, A re-fogs ~2.5× slower than R). Stamps
+write `max(current, stamp)`, so writing a higher value clears.
 
 **Field texture** (pass 4 → 7): the optics agent picks the channel encoding (it owns both ends). The
 renderer guarantees only additive blending into a zero-cleared RGBA16F target and LINEAR sampling.

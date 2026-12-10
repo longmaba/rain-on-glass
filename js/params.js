@@ -20,18 +20,18 @@ RG.PARAM_SCHEMA = [
   { key: 'timeScale',     group: 'Rain', label: 'Time scale',     def: 1.0,  min: 0,   max: 2,   step: 0.01 },
 
   // ---- Water optics ---------------------------------------------------------
-  { key: 'contactAngle',  group: 'Optics', label: 'Drop roundness (°)', def: 58, min: 20, max: 85, step: 1,
+  { key: 'contactAngle',  group: 'Optics', label: 'Drop roundness (°)', def: 28, min: 20, max: 85, step: 1,
     uniform: 'u_contactAngle', map: (v) => v * Math.PI / 180 },
-  { key: 'refraction',    group: 'Optics', label: 'Refraction',     def: 1.0, min: 0, max: 2, step: 0.01, uniform: 'u_refraction' },
-  { key: 'ior',           group: 'Optics', label: 'Index of refraction', def: 1.333, min: 1.2, max: 1.5, step: 0.001, uniform: 'u_ior' },
+  { key: 'refraction',    group: 'Optics', label: 'Refraction',     def: 0.22, min: 0, max: 2, step: 0.01, uniform: 'u_refraction' },
+  { key: 'ior',           group: 'Optics', label: 'Index of refraction', def: 1.221, min: 1.2, max: 1.5, step: 0.001, uniform: 'u_ior' },
   { key: 'dropBlur',      group: 'Optics', label: 'Image blur in drops', def: 0.0, min: 0, max: 3, step: 0.01, uniform: 'u_dropLod' },
-  { key: 'specular',      group: 'Optics', label: 'Specular',       def: 1.0, min: 0, max: 3, step: 0.01, uniform: 'u_specular' },
-  { key: 'rimDarkness',   group: 'Optics', label: 'Edge darkness',  def: 1.0, min: 0, max: 1.5, step: 0.01, uniform: 'u_rimDarkness' },
+  { key: 'specular',      group: 'Optics', label: 'Specular',       def: 0.03, min: 0, max: 3, step: 0.01, uniform: 'u_specular' },
+  { key: 'rimDarkness',   group: 'Optics', label: 'Edge darkness',  def: 0.0, min: 0, max: 1.5, step: 0.01, uniform: 'u_rimDarkness' },
 
   // ---- Glass / fog ----------------------------------------------------------
-  { key: 'fogAmount',     group: 'Glass', label: 'Fog',             def: 0.85, min: 0, max: 1, step: 0.01, uniform: 'u_fogAmount' },
-  { key: 'refogSpeed',    group: 'Glass', label: 'Re-fog speed',    def: 0.35, min: 0, max: 2, step: 0.01, uniform: 'u_refogSpeed' },
-  { key: 'fogBrightness', group: 'Glass', label: 'Fog glow',        def: 1.0,  min: 0, max: 2, step: 0.01, uniform: 'u_fogBrightness' },
+  { key: 'fogAmount',     group: 'Glass', label: 'Fog',             def: 0.64, min: 0, max: 1, step: 0.01, uniform: 'u_fogAmount' },
+  { key: 'refogSpeed',    group: 'Glass', label: 'Re-fog speed',    def: 1.47, min: 0, max: 2, step: 0.01, uniform: 'u_refogSpeed' },
+  { key: 'fogBrightness', group: 'Glass', label: 'Fog glow',        def: 1.4,  min: 0, max: 2, step: 0.01, uniform: 'u_fogBrightness' },
   { key: 'dirt',          group: 'Glass', label: 'Glass dirt',      def: 0.35, min: 0, max: 1, step: 0.01, uniform: 'u_dirt' },
   { key: 'roomReflection',group: 'Glass', label: 'Room reflection', def: 0.25, min: 0, max: 1, step: 0.01, uniform: 'u_roomReflection' },
   { key: 'wipeSize',      group: 'Glass', label: 'Finger size',     def: 1.0,  min: 0.3, max: 3, step: 0.01 },

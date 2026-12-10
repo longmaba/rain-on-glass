@@ -4,8 +4,10 @@
  *   RG.shaders.water.fogUpdate  pass 5: mist re-forming over cleared trails (ping-pong)
  *   RG.shaders.water.stamp      pass 6: capsule stamps that clear the mist (MAX blend)
  *
- * FOG STATE (passes 5-7): R = clear, G = wet film, B = pushed-aside ridge, A = finger-wipe marker
- * (1 where a finger wiped, decays ~0.01/s; wiped glass re-mists 2.5x slower than a drop trail).
+ * FOG STATE (passes 5-7): R = clear (outer mist), G = wet film, B = pushed-aside ridge (drop trails),
+ *   A = clear (inner condensation, finger wipes)
+ * Drop trails write R/G/B only; finger wipes write A only (the finger can't reach the outer face).
+ * R and A both fog back over with a creeping noisy front; A re-fogs ~2.5x slower than a drop trail.
  *
  * FIELD ENCODING (owned by this module + glass.composite, which decodes it):
  *   R = F      = sum_i k_i                      smooth-union metaball field (1 at an isolated drop's centre)
@@ -190,8 +192,8 @@ void main() {
 `;
 
   // ---------------------------------------------------------------------------------------------
-  // Pass 5 — water.fogUpdate   (R = clear, G = wet film, B = pushed-aside ridge at trail edges,
-  //                             A = finger-wipe marker: written by kind-1 stamps, slows re-misting)
+  // Pass 5 — water.fogUpdate   (outer face: R = clear, G = wet film, B = pushed-aside ridge at trail edges;
+  //                             inner face: A = clear condensation, written by kind-1 (finger) stamps)
   // ---------------------------------------------------------------------------------------------
   const fogUpdateFrag = C.header + C.lib + `
 in vec2 v_uv;
@@ -219,10 +221,10 @@ float quantize16(float v, float rnd) {
 
 void main() {
   vec4 s = texture(u_prev, v_uv);
-  float rl = texture(u_prev, v_uv - vec2(u_texel.x, 0.0)).r;
-  float rr = texture(u_prev, v_uv + vec2(u_texel.x, 0.0)).r;
-  float rd = texture(u_prev, v_uv - vec2(0.0, u_texel.y)).r;
-  float ru = texture(u_prev, v_uv + vec2(0.0, u_texel.y)).r;
+  vec4 sl = texture(u_prev, v_uv - vec2(u_texel.x, 0.0));
+  vec4 sr = texture(u_prev, v_uv + vec2(u_texel.x, 0.0));
+  vec4 sd = texture(u_prev, v_uv - vec2(0.0, u_texel.y));
+  vec4 su = texture(u_prev, v_uv + vec2(0.0, u_texel.y));
 
   float dt = clamp(u_dt, 0.0, 0.25);
   float spd = max(u_refogSpeed, 0.0);
@@ -238,17 +240,20 @@ void main() {
   //   dR/dt = -rate - v * |grad R|_upwind,   |grad R| = (R - min(neighbours)) / texel
   float r = s.r;
   float rate = spd * 0.05 * (0.4 + 1.2 * nSlow);
-  float rmin = min(min(rl, rr), min(rd, ru));
+  float rmin = min(min(sl.r, sr.r), min(sd.r, su.r));
   float drop = max(r - rmin, 0.0);
   float v = spd * 0.0013 * u_frontSpeed * (0.12 + 1.8 * nFront * nFront);
-  // A = finger-wipe marker (decays over ~100 s): a wipe also removes the nucleation sites and leaves the
-  // glass warmer, so wiped glass re-mists more slowly than a drop trail
-  float wa = clamp(s.a, 0.0, 1.0);
-  rate *= mix(1.0, 0.4, wa);
-  v *= mix(1.0, 0.5, wa);
-  float a = s.a - 0.01 * dt;
   float erode = min(v * drop / max(u_texel.y, 1e-6) * dt, drop);   // CFL-safe: never below the min neighbour
   r = r - rate * dt - erode;
+
+  // A (inner condensation cleared by a finger): the same creeping front, but slower. The wipe removed the
+  // nucleation sites and warmed the glass, so a wiped patch fogs over again in a minute or two.
+  float a = s.a;
+  float amin = min(min(sl.a, sr.a), min(sd.a, su.a));
+  float dropA = max(a - amin, 0.0);
+  float vA = 0.5 * v;
+  float erodeA = min(vA * dropA / max(u_texel.y, 1e-6) * dt, dropA);
+  a = a - 0.4 * rate * dt - erodeA;
 
   // G (wet film) dries ~6x faster; B (ridge of pushed-aside beads) fades a bit faster than R.
   float wetRate = (spd * 0.05 * 6.0 + 0.015) * (0.5 + nSlow);
@@ -340,8 +345,9 @@ void main() {
     res = vec3(clear, clear, strength * 0.75 * ridge);
     wipe = 0.0;
   } else {
-    // ---- kind 1: finger wipe. Fully clear with a slightly soft edge; the left-over film is smeared
-    // into striations parallel to the stroke. The across-coordinate is measured from the segment's own
+    // ---- kind 1: finger wipe. The finger is in the room: it only wipes the condensation on the INNER
+    // face (A). Fully clear with a slightly soft edge; the left-over film is smeared into striations
+    // parallel to the stroke (slightly less clear streaks). The across-coordinate is measured from the segment's own
     // centre line, so consecutive (slightly rotated) segments of one stroke agree where they overlap;
     // variation along the stroke comes from an isotropic world-space noise (seam-free).
     float n = vnoise(v_p / r * 0.9 + 17.3);
@@ -352,13 +358,12 @@ void main() {
     // striation periods stay >= ~2.5 fog texels for a default finger (no aliasing into coarse brush marks)
     float stri = vnoise(vec2(across * 4.0, 0.5)) * 0.6 + vnoise(vec2(across * 9.0 + 3.7, 4.5)) * 0.4;
     float vr = vnoise(v_p / r * 0.7 + 41.0);
-    float wet = prof * (0.3 + 0.7 * smoothstep(0.3, 0.8, stri * (0.6 + 0.8 * vr)));
-    float ridge = smoothstep(rw - soft, rw + 2.0 * px, d) * (1.0 - smoothstep(rw + 0.1 * r, rw + 0.4 * r + 2.0 * px, d));
-    res = vec3(strength * prof, strength * wet, strength * ridge);
-    wipe = strength * prof;               // marks wiped glass: it re-mists more slowly (see fogUpdate)
+    float film = smoothstep(0.3, 0.8, stri * (0.6 + 0.8 * vr));
+    res = vec3(0.0);                      // the outer face (mist, film, ridge) is out of reach
+    wipe = strength * prof * (0.8 + 0.2 * (1.0 - film));
   }
   if (max(max(res.r, res.g), max(res.b, wipe)) <= 0.0) discard;
-  o_color = vec4(res, wipe);              // MAX blend: trails (A = 0) never erase a wipe marker
+  o_color = vec4(res, wipe);              // MAX blend: trails (A = 0) never touch the inner face
 }
 `;
 

@@ -25,9 +25,16 @@
  *   - Outside drops: micro-droplet mist (blur + forward-scatter glow + desaturation + static
  *     micro-texture), cleared trails with a re-misting front and denser rim, a thin wet film with
  *     streaky refraction.
- *   - Over everything (the inner, room-side face): glass dirt, a faint condensation haze, and the
- *     unbent reflection of the room. The outer face adds its own reflection only where it is dry
- *     (glass-water reflects ~10x less than glass-air).
+ *   - The composite stops at the outer face: its alpha is how much of the outer face is wet (drops, film).
+ *
+ *   RG.shaders.glass.inner    pass 7c: the INNER (room-side) face, over everything outside  ->  HDR linear
+ *   - Condensation (a warm room behind a cold pane): it scatters what is just behind the glass (the drops,
+ *     their trails, the outer mist) into a soft blur (u_outerBlur, a few px: the pane is only ~5 mm thick)
+ *     and the far city into a wide glow, and back-scatters the room light (the lit veil). Patchy, heavier
+ *     near the frame and low on the pane, cleared only by a finger (fog-state A), fogging over again from
+ *     the edges. Where it is thick the drops are soft shapes behind fogged glass; a wipe shows them crisp.
+ *   - Glass dirt, and the unbent reflection of the room. The outer face adds its own reflection only where
+ *     it is dry (glass-water reflects ~10x less than glass-air).
  *
  * Field decode (see water.js): F = sum k, grad F exact, A = sum k * r * hs (hs < 1 thins receding tails).
  * The edge level T = (1 - 1/S^2)^3 is derived here from u_support (shared name and default with
@@ -45,10 +52,53 @@ RG.shaders = RG.shaders || {};
 (function () {
   const C = RG.shaders.common;
 
+  // Shared by glass.composite and glass.inner (each declares u_lightning, u_sceneSharp, u_sceneFog,
+  // u_fogWide, u_mistBackscatter and u_fogBrightness before this).
+  const SHARED = `
+const vec3 LAMP_DIR = vec3(-0.5722, 0.5168, -0.6368);      // toward the room lamp: upper-left, behind the camera
+const vec3 LAMP_COL = vec3(1.0, 0.68, 0.40);
+const vec3 COOL_DIR = vec3(0.7400, -0.2000, -0.6422);      // faint cool source (a screen / other window)
+
+// Dim interior seen in reflections. d = unit direction INTO the room (z < 0). Linear HDR.
+// bulb: weight of the bare-bulb lobe. Drops pass 0: the bulb's image in a drop is the analytic glint
+// (a sharp lobe on the same reflected direction), which antialiases with the drop's size.
+vec3 roomRadiance(vec3 d, float bulb) {
+  float up = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+  vec3 c = vec3(0.014, 0.0125, 0.011) * (0.45 + 0.9 * up);                 // near-black walls, ceiling a bit lighter
+  float l = max(dot(d, LAMP_DIR), 0.0);
+  float l2 = l * l, l4 = l2 * l2, l8 = l4 * l4, l16 = l8 * l8, l32 = l16 * l16;
+  c += LAMP_COL * (0.045 * l2 + 0.2 * l8 * mix(0.35, 1.0, bulb) + 1.4 * bulb * l32 * l32);              // spill, lampshade glow, bulb
+  float cl = max(dot(d, COOL_DIR), 0.0);
+  c += vec3(0.30, 0.45, 0.80) * 0.012 * cl * cl;
+  return c * (1.0 + u_lightning * vec3(0.7, 0.85, 1.15));                  // the flash lights the room too
+}
+
+// Light from the far city that micro-droplets scatter forward: a narrow core (the soft blur fogS) plus a
+// very wide lobe (10-30 deg: the glow around every light), here from the tiny mips of the sharp scene.
+vec3 mistScatter(vec2 uv, float aspect, vec3 fogS) {
+  vec2 wt = vec2(0.06 / aspect, 0.06);
+  vec3 wide = 0.2 * textureLod(u_sceneSharp, uv, 6.0).rgb
+            + 0.15 * (textureLod(u_sceneSharp, uv + wt, 6.0).rgb + textureLod(u_sceneSharp, uv - wt, 6.0).rgb
+                    + textureLod(u_sceneSharp, uv + vec2(wt.x, -wt.y), 6.0).rgb
+                    + textureLod(u_sceneSharp, uv + vec2(-wt.x, wt.y), 6.0).rgb)
+            + 0.2 * textureLod(u_sceneSharp, uv, 7.5).rgb;
+  return mix(fogS, wide, u_fogWide);
+}
+
+// Room light back-scattered by droplets on the glass (a matte veil lit from the lamp, upper left behind the
+// camera), so misted glass reads lighter than clear glass even over the dark city.
+float lampGradient(vec2 uv, float aspect) {
+  return 1.0 - smoothstep(0.0, 1.8, length(vec2((uv.x + 0.1) * aspect, uv.y - 1.15)));
+}
+vec3 roomVeil(vec2 uv, float aspect, vec3 roomAmb, float roomGain) {
+  return (roomAmb + LAMP_COL * u_mistBackscatter * (0.35 + 0.65 * lampGradient(uv, aspect))) * (roomGain * u_fogBrightness);
+}
+`;
+
   const compositeFrag = C.header + C.lib + `
 in vec2 v_uv;
 uniform sampler2D u_field;       // R = F, GB = grad F (per sim unit), A = sum k*r*FIELD_R_SCALE
-uniform sampler2D u_fogState;    // R = clear, G = wet film, B = pushed-aside ridge, A = finger-wipe marker
+uniform sampler2D u_fogState;    // outer face: R = clear, G = wet film, B = pushed-aside ridge (A: glass.inner)
 uniform sampler2D u_sceneSharp;  // in-focus scene (mipmapped, MIRRORED_REPEAT)
 uniform sampler2D u_sceneBokeh;  // defocused background
 uniform sampler2D u_sceneFog;    // very soft blur
@@ -79,29 +129,11 @@ uniform float u_sceneExposure;   // the scene's own exposure (sceneTex is pre-mu
 uniform float u_imageMode;       // 1 when a dropped image/video replaces the city (renderer)
 uniform float u_skyDeck;         // city-lit cloud deck above the frame, linear HDR (seen in drop bottoms)
 uniform float u_nearGround;      // street right under the window, linear HDR (seen in drop tops)
-uniform float u_innerHaze;       // inner-face condensation, as a fraction of the outer mist density
-uniform float u_wallGlow;        // lamp-lit wall behind the camera, as reflected by the pane (linear HDR)
+uniform float u_outerMist;       // outer (rain spray) mist density, as a fraction of u_fogAmount
 layout(location = 0) out vec4 o_color;
 
 const float FIELD_R_SCALE = 100.0;                         // must match water.js
-const vec3 LAMP_DIR = vec3(-0.5722, 0.5168, -0.6368);      // toward the room lamp: upper-left, behind the camera
-const vec3 LAMP_COL = vec3(1.0, 0.68, 0.40);
-const vec3 COOL_DIR = vec3(0.7400, -0.2000, -0.6422);      // faint cool source (a screen / other window)
-
-// Dim interior seen in reflections. d = unit direction INTO the room (z < 0). Linear HDR.
-// bulb: weight of the bare-bulb lobe. Drops pass 0: the bulb's image in a drop is the analytic glint
-// below (a sharp lobe on the same reflected direction), which antialiases with the drop's size.
-vec3 roomRadiance(vec3 d, float bulb) {
-  float up = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
-  vec3 c = vec3(0.014, 0.0125, 0.011) * (0.45 + 0.9 * up);                 // near-black walls, ceiling a bit lighter
-  float l = max(dot(d, LAMP_DIR), 0.0);
-  float l2 = l * l, l4 = l2 * l2, l8 = l4 * l4, l16 = l8 * l8, l32 = l16 * l16;
-  c += LAMP_COL * (0.045 * l2 + 0.2 * l8 * mix(0.35, 1.0, bulb) + 1.4 * bulb * l32 * l32);              // spill, lampshade glow, bulb
-  float cl = max(dot(d, COOL_DIR), 0.0);
-  c += vec3(0.30, 0.45, 0.80) * 0.012 * cl * cl;
-  return c * (1.0 + u_lightning * vec3(0.7, 0.85, 1.15));                  // the flash lights the room too
-}
-
+` + SHARED + `
 // Lookups into sceneTex through a drop: never fold vertically back into the frame (past its top and
 // bottom edges the deck / near-street terms take over), only sideways.
 vec2 sceneUV(vec2 p) { return vec2(p.x, clamp(p.y, 0.0, 1.0)); }
@@ -205,8 +237,7 @@ void main() {
   float ridge = clamp(fs.b, 0.0, 1.0);
   // Thin uneven water film left in fresh trails. Film thickness t = wet * (0.6 + 0.8 * s), with s a
   // tall, narrow run-down streak noise; a film of varying thickness is a weak prism, so the background
-  // shifts by ~ -grad(t). grad(wet) comes from the stamped G channel (finger wipes write striations
-  // along the stroke, so their streaks follow the stroke), grad(s) from the closed-form noise.
+  // shifts by ~ -grad(t). grad(wet) comes from the stamped G channel, grad(s) from the closed-form noise.
   vec2 fTex = 1.0 / vec2(textureSize(u_fogState, 0));
   float wgx = texture(u_fogState, uv + vec2(fTex.x, 0.0)).g;
   float wgy = texture(u_fogState, uv + vec2(0.0, fTex.y)).g;
@@ -219,11 +250,12 @@ void main() {
   float wl = length(wetOff);
   wetOff *= wl > 0.006 ? 0.006 / wl : 1.0;
   wetOff.x /= aspect;
-  // film residue: run-down streaks in drop trails, stroke-following striations on wiped glass (A = wipe)
-  vec3 bok = texture(u_sceneBokeh, uv + wetOff).rgb * (1.0 + mix((s1 - 0.5) * 0.15, (fs.g - 0.5) * 0.2, fs.a) * wet);
+  // film residue: run-down streaks in drop trails
+  vec3 bok = texture(u_sceneBokeh, uv + wetOff).rgb * (1.0 + (s1 - 0.5) * 0.15 * wet);
   vec3 fogS = texture(u_sceneFog, uv + 0.5 * wetOff).rgb;
 
-  // ---- mist of micro-droplets ------------------------------------------------------------------------
+  // ---- outer mist: rain-spray micro-droplets that sliding drops sweep (the trails) ----------------------
+  float fogOut = u_fogAmount * max(u_outerMist, 0.0);
   float low = fbm(pSim * 2.7 + 7.3, 3);
   float m1 = vnoise(fragPx * 0.55 + 11.0);                     // ~2 px clusters
   float m2 = hash12(floor(fragPx) + 0.37);                     // per pixel
@@ -231,11 +263,8 @@ void main() {
   float cpart = clear * (1.0 - clear) * 4.0;                   // 1 where the trail is half re-misted
   float nuc = vnoise(fragPx * 0.31 + 5.0) * 0.6 + m2 * 0.4;    // re-misting nucleates in specks
   float clearEff = clamp(clear + (nuc - 0.5) * 0.7 * cpart, 0.0, 1.0);
-  // pane variation: condensation is heavier near the frame (colder edge) and lower on the glass
-  float edgeD = min(min(uv.x, 1.0 - uv.x) * aspect, min(uv.y, 1.0 - uv.y));
-  float pane = mix(1.25, 1.0, smoothstep(0.0, 0.2, edgeD)) * mix(1.12, 0.9, uv.y);
-  float dens = u_fogAmount * (1.0 - clearEff) * (0.7 + 0.6 * low) * pane * (1.0 + micro);
-  dens += u_fogAmount * 0.12 * cpart;                          // denser where half re-misted
+  float dens = fogOut * (1.0 - clearEff) * (0.7 + 0.6 * low) * (1.0 + micro);
+  dens += fogOut * 0.12 * cpart;                               // denser where half re-misted
   dens *= 1.0 - 0.6 * wet;                                      // a film doesn't scatter like droplets
   // the room-lit veil ignores the depletion halo below: a dark collar of missing back-scatter round every
   // drop reads as a contact shadow, i.e. as a bead sitting on the room side of a lit surface
@@ -253,28 +282,34 @@ void main() {
   // wide lobe (10-30 deg: the glow around every light), here from the tiny mips of the sharp scene.
   // Energy-conserving at u_fogBrightness = 1; the scattered part is what makes the mist glow.
   float tau = exp(-1.4 * dens);
-  vec2 wt = vec2(0.06 / aspect, 0.06);
-  vec3 wide = 0.2 * textureLod(u_sceneSharp, uv, 6.0).rgb
-            + 0.15 * (textureLod(u_sceneSharp, uv + wt, 6.0).rgb + textureLod(u_sceneSharp, uv - wt, 6.0).rgb
-                    + textureLod(u_sceneSharp, uv + vec2(wt.x, -wt.y), 6.0).rgb
-                    + textureLod(u_sceneSharp, uv + vec2(-wt.x, wt.y), 6.0).rgb)
-            + 0.2 * textureLod(u_sceneSharp, uv, 7.5).rgb;
-  vec3 fogScat = mix(fogS, wide, u_fogWide);
+  vec3 fogScat = mistScatter(uv, aspect, fogS);
   // Back-scatter: the mist is a matte veil lit from the room (lamp upper-left, behind the camera), so
   // misted glass reads lighter than cleared trails even over the dark city.
-  float lampGrad = 1.0 - smoothstep(0.0, 1.8, length(vec2((uv.x + 0.1) * aspect, uv.y - 1.15)));
-  vec3 veil = (roomAmb + LAMP_COL * u_mistBackscatter * (0.35 + 0.65 * lampGrad)) * (roomGain * u_fogBrightness);
-  // part of the room-lit veil belongs to the inner-face haze (composited over the drops further down)
-  float hz = clamp(u_innerHaze, 0.0, 0.3);
-  float veilOut = 1.0 - 3.0 * hz;
-  vec3 col = bok * tau + fogScat * ((1.0 - tau) * u_fogBrightness) + veil * (veilOut * dV);
+  vec3 veil = roomVeil(uv, aspect, roomAmb, roomGain);
+  vec3 col = bok * tau + fogScat * ((1.0 - tau) * u_fogBrightness) + veil * dV;
   // pushed-aside micro-droplets pile up into a denser ridge just outside each trail: added on top (inside
   // the density it would just be clipped by the clamp), so the rim reads as a slightly lighter edge
-  float rim = ridge * (1.0 - clear) * u_fogAmount;
-  col += (veil * (0.6 * veilOut) + fogScat * (0.15 * u_fogBrightness)) * rim;
+  float rim = ridge * (1.0 - clear) * fogOut;
+  col += (veil * 0.6 + fogScat * (0.15 * u_fogBrightness)) * rim;
   col = mix(col, vec3(luma(col)), 0.12 * d1);                  // multiple scattering mixes colours
   float sp = smoothstep(0.95, 1.0, hash12(floor(fragPx) + 3.1)) * m1;
   col += fogS * (sp * 0.35 * u_fogBrightness * d1);             // micro-droplets catching light (static)
+  // dried water-spot rings (rain residue on the outer face, under the drops), ~3-9 px: only read where a
+  // bright disc lights them from behind (centres in [0.2, 0.8] of a cell, reach <= 0.45 + 1.5 px < 0.55
+  // cell: only the 2x2 nearest cells matter)
+  vec2 sc = pSim * 45.0;
+  vec2 sc0 = floor(sc - 0.5);
+  float ringW = 1.5 * pxSim * 45.0;                                      // 1.5 px line width in cell units
+  float ring = 0.0;
+  for (int j = 0; j <= 1; j++) {
+    for (int i = 0; i <= 1; i++) {
+      vec2 c = sc0 + vec2(float(i), float(j));
+      vec3 hr = hash32(c + 19.1);                                        // 30% of cells hold a spot
+      float e = abs(length(sc - (c + 0.2 + 0.6 * hr.xy)) - (0.15 + 0.3 * fract(hr.z * 7.13)));
+      ring = max(ring, step(0.7, hr.z) * (1.0 - smoothstep(0.0, ringW, e)));   // branch-free
+    }
+  }
+  col += u_dirt * 0.6 * ring * (bok * 0.35 + fogS * 0.1);
 
   // ---- drops ---------------------------------------------------------------------------------------
   if (cov > 0.0) {
@@ -371,20 +406,102 @@ void main() {
     col = mix(col, dc, cov * mix(0.5, 1.0, smoothstep(1.0, 2.2, rPx)));
   }
 
-  // ======== everything below is on the INNER (room-side) face of the pane: over the drops ========
+  // alpha: how much of the outer face is wet (glass-water reflects ~10x less than glass-air; glass.inner)
+  o_color = vec4(max(col, vec3(0.0)), clamp(max(cov, 0.8 * wet), 0.0, 1.0));
+}
+`;
 
-  // ---- inner-face condensation: a thin haze the drops and trails are seen through. Heavier near the cold
-  // frame and low on the pane; only a finger (fog-state A) clears it. Same energy-conserving form as the
-  // outer mist, so it softens the drops toward the scattered city light and lifts them with the room-lit
-  // veil that the outer mist gave up above.
-  float innerClear = smoothstep(0.1, 0.6, fs.a);
-  float dIn = hz * u_fogAmount * pane * (0.75 + 0.5 * low) * (1.0 - innerClear);
-  // (a thin film scatters less forward than the outer mist: a stronger forward term would lift the drop
-  // rims in front of bright lights toward milky glass)
-  float tauIn = exp(-0.8 * dIn);
-  col = col * tauIn + fogScat * ((1.0 - tauIn) * u_fogBrightness) + veil * (4.0 * dIn);
+  const innerFrag = C.header + C.lib + `
+in vec2 v_uv;
+uniform sampler2D u_outer;       // glass.composite: everything outside the inner face; A = wet cover of the outer face
+uniform sampler2D u_outerBlur;   // the same, blurred (half res): what the condensation scatters at small angles
+uniform sampler2D u_fogState;    // A = inner condensation cleared by the finger (water.fogUpdate / stamp)
+uniform sampler2D u_sceneSharp;  // in-focus scene (mipmapped): the wide scattering lobe
+uniform sampler2D u_sceneFog;    // very soft blur of the scene
+uniform vec2 u_res;
+uniform float u_aspect;
+uniform float u_lightning;
+uniform float u_fogAmount;
+uniform float u_fogBrightness;
+uniform float u_dirt;
+uniform float u_roomReflection;
+// module tuning (defaults in the program spec)
+uniform float u_camTan;          // tan(half vertical FOV) of the room camera (same as glass.composite)
+uniform float u_fogWide;         // share of the far scene's forward scatter in the very wide lobe
+uniform float u_mistBackscatter; // lamp light back-scattered by droplets on the glass, linear HDR
+uniform float u_innerFog;        // condensation density, as a fraction of u_fogAmount
+uniform float u_innerVeil;       // how strongly the condensation glows with room light (back-scatter)
+uniform float u_innerWide;       // share of the condensation's scatter in the wide far-city lobe (rest: the blur)
+uniform float u_wallGlow;        // lamp-lit wall behind the camera, as reflected by the pane (linear HDR)
+layout(location = 0) out vec4 o_color;
+` + SHARED + `
+// Inner clear (fog-state A, half resolution) with the same edge-aware upsample as the outer mist, so a
+// fresh wipe keeps a crisp edge.
+float innerClearAt(vec2 uv) {
+  float c = clamp(texture(u_fogState, uv).a, 0.0, 1.0);
+  ivec2 fsz = textureSize(u_fogState, 0);
+  ivec2 i0 = ivec2(floor(uv * vec2(fsz) - 0.5));
+  ivec2 mxI = fsz - 1;
+  float a00 = texelFetch(u_fogState, clamp(i0, ivec2(0), mxI), 0).a;
+  float a10 = texelFetch(u_fogState, clamp(i0 + ivec2(1, 0), ivec2(0), mxI), 0).a;
+  float a01 = texelFetch(u_fogState, clamp(i0 + ivec2(0, 1), ivec2(0), mxI), 0).a;
+  float a11 = texelFetch(u_fogState, clamp(i0 + ivec2(1, 1), ivec2(0), mxI), 0).a;
+  float mn = min(min(a00, a10), min(a01, a11)), mx = max(max(a00, a10), max(a01, a11));
+  float tt = (c - mn) / max(mx - mn, 1e-4);
+  return mx - mn > 0.05 ? clamp(mn + (mx - mn) * smoothstep(0.3, 0.7, tt), 0.0, 1.0) : c;
+}
 
-  // ---- glass dirt (inner face: over everything) --------------------------------------------------
+void main() {
+  vec2 uv = v_uv;
+  float aspect = max(u_aspect, 1e-3);
+  vec2 pSim = vec2(uv.x * aspect, uv.y);
+  vec2 fragPx = gl_FragCoord.xy;
+  float roomGain = 4.0 * max(u_roomReflection, 0.0);
+  vec3 roomAmb = vec3(0.012, 0.011, 0.010) * (1.0 + 5.0 * u_lightning);
+  vec3 V = normalize(vec3((uv - 0.5) * vec2(aspect, 1.0) * (2.0 * u_camTan), 1.0));
+
+  vec4 outer = texture(u_outer, uv);
+  vec3 col = outer.rgb;
+  float wetCover = clamp(outer.a, 0.0, 1.0);
+  vec3 fogS = texture(u_sceneFog, uv).rgb;
+  vec3 veil = roomVeil(uv, aspect, roomAmb, roomGain);
+
+  // ---- condensation -------------------------------------------------------------------------------
+  float clearIn = innerClearAt(uv);
+  float m1 = vnoise(fragPx * 0.55 + 23.0);                     // ~2 px clusters of condensation droplets
+  float m2 = hash12(floor(fragPx) + 5.21);                     // per pixel
+  float cpart = clearIn * (1.0 - clearIn) * 4.0;               // 1 where a wipe is half fogged over again
+  float nuc = vnoise(fragPx * 0.27 + 2.0) * 0.6 + m2 * 0.4;    // it fogs over in specks
+  float clearEff = clamp(clearIn + (nuc - 0.5) * 0.7 * cpart, 0.0, 1.0);
+  // patchy (breath, cold spots), heavier near the cold frame and low on the pane
+  float low = fbm(pSim * 1.9 + 31.7, 3);
+  float edgeD = min(min(uv.x, 1.0 - uv.x) * aspect, min(uv.y, 1.0 - uv.y));
+  float pane = mix(1.3, 1.0, smoothstep(0.0, 0.2, edgeD)) * mix(1.15, 0.85, uv.y);
+  float micro = (m1 - 0.5) * 0.3 + (m2 - 0.5) * 0.15;
+  float fogIn = u_fogAmount * max(u_innerFog, 0.0);
+  float dIn = fogIn * (1.0 - clearEff) * (0.55 + 0.9 * low) * pane * (1.0 + micro);
+  dIn += fogIn * 0.15 * cpart;                                 // denser where half fogged over
+  // pushed-aside condensation piles up just outside a fresh wipe: denser rim along its edge
+  vec2 fTex = 1.0 / vec2(textureSize(u_fogState, 0));
+  float gA = abs(texture(u_fogState, uv + vec2(fTex.x, 0.0)).a - texture(u_fogState, uv - vec2(fTex.x, 0.0)).a)
+           + abs(texture(u_fogState, uv + vec2(0.0, fTex.y)).a - texture(u_fogState, uv - vec2(0.0, fTex.y)).a);
+  dIn += fogIn * 0.5 * smoothstep(0.05, 0.4, gA) * (1.0 - clearIn);
+  dIn = clamp(dIn, 0.0, 1.4);
+  float dIn1 = min(dIn, 1.0);
+
+  // Light from outside crossing the condensation: a fraction tau passes unscattered (crisp drops), the rest
+  // is scattered forward. Things just behind the glass (drops, trails: the pane is ~5 mm thick) only spread
+  // by a few px (u_outerBlur); the far city spreads into the wide glow round every light.
+  float tauIn = exp(-1.6 * dIn);
+  vec3 blurC = texture(u_outerBlur, uv).rgb;
+  vec3 scat = mix(blurC, mistScatter(uv, aspect, fogS), u_innerWide);
+  col = col * tauIn + scat * ((1.0 - tauIn) * u_fogBrightness);
+  col += veil * (u_innerVeil * dIn1);                          // lit by the room: fogged glass reads lighter
+  col = mix(col, vec3(luma(col)), 0.1 * dIn1);                 // multiple scattering mixes colours
+  float sp = smoothstep(0.96, 1.0, hash12(floor(fragPx) + 9.3)) * m1;
+  col += (fogS * 0.3 + veil) * (sp * dIn1);                    // condensation droplets catching light
+
+  // ---- glass dirt ----------------------------------------------------------------------------------
   float smudge = smoothstep(0.52, 0.82, fbm(pSim * 2.1 + 3.7, 4));
   float streak = vnoise(vec2(pSim.x * 70.0, pSim.y * 2.5 + 11.0));
   streak *= streak;
@@ -397,25 +514,9 @@ void main() {
   col *= 1.0 - 0.08 * dirtAmt;
   // dirt film: haze lit by what's behind it, and from the room side by the lamp (that part crosses the drops
   // unchanged, so the smudges read as sitting in front of them)
-  vec3 roomLit = (roomAmb * 0.4 + LAMP_COL * (u_mistBackscatter * (0.35 + 0.65 * lampGrad))) * roomGain;
-  col += dirtAmt * (bok * 0.25 + fogS * 0.15 + roomLit);
+  vec3 roomLit = (roomAmb * 0.4 + LAMP_COL * (u_mistBackscatter * (0.35 + 0.65 * lampGradient(uv, aspect)))) * roomGain;
+  col += dirtAmt * (blurC * 0.2 + fogS * 0.15 + roomLit);
   col += (speck * u_dirt) * (fogS * 1.2 + roomAmb * (2.0 * roomGain));   // dust specks catch light
-  // dried water-spot rings (mineral residue), ~3-9 px: only read where a bright disc lights them from behind
-  // (centres in [0.2, 0.8] of a cell, reach <= 0.45 + 1.5 px < 0.55 cell: only the 2x2 nearest cells matter)
-  vec2 sc = pSim * 45.0;
-  vec2 sc0 = floor(sc - 0.5);
-  float ringW = 1.5 * pxSim * 45.0;                                      // 1.5 px line width in cell units
-  float ring = 0.0;
-  for (int j = 0; j <= 1; j++) {
-    for (int i = 0; i <= 1; i++) {
-      vec2 c = sc0 + vec2(float(i), float(j));
-      vec3 hr = hash32(c + 19.1);                                        // 30% of cells hold a spot
-      float e = abs(length(sc - (c + 0.2 + 0.6 * hr.xy)) - (0.15 + 0.3 * fract(hr.z * 7.13)));
-      ring = max(ring, step(0.7, hr.z) * (1.0 - smoothstep(0.0, ringW, e)));   // branch-free
-    }
-  }
-  // (rain residue: on the OUTER face, so hidden under live drops and seen through the inner haze)
-  col += u_dirt * 0.6 * ring * (bok * 0.35 + fogS * 0.1) * ((1.0 - cov) * tauIn);
 
   // ---- faint room reflection on the glass (~4-8%) --------------------------------------------------
   // Inner face (glass-air, ~4%): always, unbent by the drops, over everything. The outer face adds another
@@ -424,7 +525,7 @@ void main() {
   // say the water is behind the pane.
   float om5 = 1.0 - clamp(V.z, 0.0, 1.0);
   float Fg = 0.04 + 0.96 * om5 * om5 * om5 * om5 * om5;
-  float faceK = 1.0 + 0.6 * mix(1.0, 0.1, max(cov, 0.8 * wet));
+  float faceK = 1.0 + 0.6 * mix(1.0, 0.1, wetCover);
   col *= max(1.0 - faceK * Fg, 0.0);                                     // transmitted through both faces
   // the room behind the camera, as the pane mirrors it (out of focus): dark walls, and the wall the lamp
   // lights, upper left (the flash lights it too)
@@ -451,7 +552,18 @@ void main() {
         u_sceneExposure: 1,           // from the 'sceneBrightness' param
         u_skyDeck: 0.05,              // vs scene.js skyGlow: 0.093 at the horizon, ~0.02 at the frame top
         u_nearGround: 0.012,
-        u_innerHaze: 0.15,
+        u_outerMist: 0.45,
+      },
+    },
+    inner: {
+      frag: innerFrag,
+      defaults: {
+        u_camTan: 0.18,
+        u_fogWide: 0.6,
+        u_mistBackscatter: 0.006,
+        u_innerFog: 0.6,
+        u_innerVeil: 1.0,
+        u_innerWide: 0.3,
         u_wallGlow: 0.22,
       },
     },

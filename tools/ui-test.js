@@ -132,7 +132,7 @@ async function interact(browser) {
   check(st.sliders + st.toggles === st.schema, 'one control per schema entry');
   check(st.labelsBound, 'every label bound to an input');
   check(st.groups.every(([n, e]) => (e === 'true') === (n === 'Rain' || n === 'Glass')), 'only Rain and Glass expanded');
-  check(st.contactVal === '58°' && st.maxDropletsVal === '16,000' && st.bokehSamplesVal === '96' && st.iorVal === '1.333' && st.windVal === '0.00', 'value formatting');
+  check(st.contactVal === '28°' && st.maxDropletsVal === '16,000' && st.bokehSamplesVal === '96' && st.iorVal === '1.221' && st.windVal === '0.00', 'value formatting');
   check(/60 fps/.test(st.stats) && /132 drops/.test(st.stats) && /15\.9k droplets/.test(st.stats) && /9 sliding/.test(st.stats) && /3\.1 ms GPU/.test(st.stats), 'stats line', st.stats);
 
   // preset chip

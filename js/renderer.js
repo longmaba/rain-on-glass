@@ -49,6 +49,7 @@ window.RG = window.RG || {};
     ['fogUpdate', 'water.fogUpdate'],
     ['stamp', 'water.stamp'],
     ['composite', 'glass.composite'],
+    ['inner', 'glass.inner'],
     ['bloomPrefilter', 'post.bloomPrefilter'],
     ['bloomDown', 'post.bloomDown'],
     ['bloomUp', 'post.bloomUp'],
@@ -122,6 +123,7 @@ window.RG = window.RG || {};
         srcBase: [['u_src', null], ['u_base', null]],
         prev: [['u_prev', null]],
         composite: [['u_field', null], ['u_fogState', null], ['u_sceneSharp', null], ['u_sceneBokeh', null], ['u_sceneFog', null]],
+        inner: [['u_outer', null], ['u_outerBlur', null], ['u_fogState', null], ['u_sceneSharp', null], ['u_sceneFog', null]],
         final: [['u_hdr', null], ['u_bloomTex', null]],
         view: [['u_scene', null], ['u_bokeh', null], ['u_fog', null], ['u_field', null], ['u_hdr', null]],
         none: [],
@@ -282,6 +284,9 @@ window.RG = window.RG || {};
         t.field = T('fieldTex', [fw, fh]);
         t.fogA = T('fogA', half, { preserve: true });
         t.fogB = T('fogB', half, { preserve: true });
+        t.outer = T('outerTex', [W, H]);
+        t.outerDown = [T('outerDown2', half), T('outerDown4', div(4))];
+        t.outerBlur = T('outerBlurTex', half);
         t.hdr = T('hdrTex', [W, H]);
         t.bloomDown = [];
         t.bloomUp = [];
@@ -302,6 +307,9 @@ window.RG = window.RG || {};
         t.field.resize(fw, fh);
         R(t.fogA, half);
         R(t.fogB, half);
+        R(t.outer, [W, H]);
+        R(t.outerDown[0], half); R(t.outerDown[1], div(4));
+        R(t.outerBlur, half);
         R(t.hdr, [W, H]);
         for (let i = 0; i < BLOOM_LEVELS; i++) {
           R(t.bloomDown[i], div(2 << i));
@@ -424,6 +432,7 @@ window.RG = window.RG || {};
       this._passField(fi.droplets, fi.drops);    // 4
       this._passFog(fi.stamps);                  // 5 + 6
       this._passComposite();                     // 7
+      this._passInner();                         // 7b + 7c
       this._passBloom();                         // 8
       this._passFinal();                         // 9
 
@@ -450,7 +459,7 @@ window.RG = window.RG || {};
         targets: t ? {
           scene: sz(t.scene), sceneLevels: t.scene.levels, bokeh: sz(t.bokeh),
           fogDown: t.fogDown.map(sz), fogUp8: sz(t.fogUp8), fogBlur: sz(t.fogBlur),
-          field: sz(t.field), fog: sz(t.fogA), hdr: sz(t.hdr),
+          field: sz(t.field), fog: sz(t.fogA), outer: sz(t.outer), outerBlur: sz(t.outerBlur), hdr: sz(t.hdr),
           bloomDown: t.bloomDown.map(sz), bloomUp: t.bloomUp.map(sz),
         } : null,
         instances: { droplets: this.dropletQuad ? this.dropletQuad.count : 0, drops: this.dropQuad ? this.dropQuad.count : 0 },
@@ -465,7 +474,7 @@ window.RG = window.RG || {};
       const gl = this.gl;
       if (this.t) {
         const t = this.t;
-        const all = [t.scene, t.bokeh, ...t.fogDown, t.fogUp8, t.fogBlur, t.field, t.fogA, t.fogB, t.hdr, ...t.bloomDown, ...t.bloomUp];
+        const all = [t.scene, t.bokeh, ...t.fogDown, t.fogUp8, t.fogBlur, t.field, t.fogA, t.fogB, t.outer, ...t.outerDown, t.outerBlur, t.hdr, ...t.bloomDown, ...t.bloomUp];
         for (const x of all) x.dispose();
         this.t = null;
       }
@@ -640,10 +649,10 @@ window.RG = window.RG || {};
       this.fogCur = next;
     }
 
-    // Pass 7: glass composite -> hdrTex (W x H)
+    // Pass 7: glass composite (everything outside the inner face of the pane) -> outerTex (W x H)
     _passComposite() {
       const t = this.t, u = this.u, c = this.b.composite;
-      this._target(t.hdr);
+      this._target(t.outer);
       u.u_fieldTexel = t.field.texel;
       u.u_sceneSize = t.scene.size;
       u.u_imageMode = this._imageValid ? 1 : 0;   // what the drops see beyond the frame
@@ -653,6 +662,35 @@ window.RG = window.RG || {};
       c[3][1] = t.bokeh;
       c[4][1] = t.fogBlur;
       this._fullscreen(this.p.composite, c);
+    }
+
+    // Pass 7b: blur outerTex (W -> W/2 -> W/4 -> W/2, dual Kawase): what the condensation on the inner face
+    // scatters at small angles. Pass 7c: glass.inner (condensation, dirt, room reflection) -> hdrTex.
+    _passInner() {
+      const t = this.t, u = this.u, b = this.b;
+      let src = t.outer;
+      for (let i = 0; i < 2; i++) {
+        const dst = t.outerDown[i];
+        this._target(dst);
+        u.u_srcTexel = src.texel;
+        b.src[0][1] = src;
+        this._fullscreen(this.p.blurDown, b.src);
+        src = dst;
+      }
+      this._target(t.outerBlur);
+      u.u_srcTexel = t.outerDown[1].texel;
+      b.srcBase[0][1] = t.outerDown[1];
+      b.srcBase[1][1] = t.outerDown[0];
+      this._fullscreen(this.p.blurUp, b.srcBase);
+
+      const c = b.inner;
+      this._target(t.hdr);
+      c[0][1] = t.outer;
+      c[1][1] = t.outerBlur;
+      c[2][1] = this.fogCur;
+      c[3][1] = t.scene;
+      c[4][1] = t.fogBlur;
+      this._fullscreen(this.p.inner, c);
     }
 
     // Pass 8: bloom. prefilter (hdr -> W/2), down x5 (-> W/64), up x5 (tent + add, back to W/2).
