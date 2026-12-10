@@ -248,9 +248,6 @@ window.RG = window.RG || {};
         type: 'button', 'data-act': 'collapse', 'aria-label': 'Hide controls', title: 'Hide controls',
         'aria-controls': uid + '-panel', 'aria-expanded': 'true',
       }, icon('close'));
-      // Link to the 'how it was made' film (film/index.html ships next to the app).
-      const film = el('a', 'rg-icon-btn', { href: 'film/index.html', 'aria-label': 'Watch how it was made', title: 'How it was made (film)' }, icon('play'));
-      tools.appendChild(film);
       tools.appendChild(this._btnSound);
       tools.appendChild(this._btnShot);
       tools.appendChild(this._btnFull);

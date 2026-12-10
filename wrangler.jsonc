@@ -1,6 +1,6 @@
 {
-  // Static-assets-only Cloudflare Worker: serves the live effect at /, the film at /film/,
-  // and the single-pass Shadertoy preview at /shadertoy/preview.html. Deploy: npx wrangler deploy
+  // Static-assets-only Cloudflare Worker for the live effect and the Shadertoy preview.
+  // Deploy with npx wrangler deploy.
   "name": "rain-on-glass",
   "compatibility_date": "2026-12-01",
   "assets": {

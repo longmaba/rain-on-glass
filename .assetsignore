@@ -1,4 +1,4 @@
-# Only the app (index.html, css/, js/), film/ and shadertoy/ are served by the Worker.
+# Only the app (index.html, css/, js/) and shadertoy/ are served by the Worker.
 .git
 .gitignore
 .assetsignore
@@ -8,9 +8,9 @@ node_modules
 tools
 out
 video
+film/
 docs
 README.md
 LICENSE
 *.mp4
-!film/*.mp4
 .gitattributes

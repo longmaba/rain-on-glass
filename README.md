@@ -1,6 +1,6 @@
 # Rain on Glass
 
-**[Try it live](https://rain-on-glass.longmaba.workers.dev)** · **[Watch how it was made (46 s film)](https://rain-on-glass.longmaba.workers.dev/film/)** · [Full-quality film download](https://github.com/longmaba/rain-on-glass/releases/latest)
+**[Try it live](https://rain-on-glass.longmaba.workers.dev)**
 
 A real-time, photoreal "rain on a window at night" effect in WebGL2. The camera sits in a dark room,
 focused on the window. Outside is a procedural rainy city, rendered out of focus.
@@ -43,7 +43,7 @@ Shadertoy, or port it to Unity, Unreal or Godot as a full-screen material; the p
 ## Deploy
 
 The live site is a static-assets-only Cloudflare Worker (`wrangler.jsonc`). `.assetsignore` makes sure
-only the app, `film/` and `shadertoy/` are uploaded:
+only the app and `shadertoy/` are uploaded:
 
 ```
 npx wrangler deploy
@@ -65,9 +65,8 @@ node video/audio/build.js                 # rebuild the mix (needs the source WA
 ```
 
 The finished mix (`video/audio/mix.wav`) is committed. The source one-shots and stems are not, to keep the
-repo small; `video/audio/src/SOURCES.json` records how each one was generated. The full-quality film
-(H.264 CRF 16) and a share copy are attached to the GitHub releases. `film/` holds the 22 MB web copy
-that the live site plays.
+repo small; `video/audio/src/SOURCES.json` records how each one was generated. `film/` contains a
+rendered copy and a standalone local player.
 
 ## Layout
 
@@ -84,7 +83,7 @@ js/gl.js, js/renderer.js       WebGL2 helpers and the 9-pass pipeline
 js/sim.js                      drop physics
 js/audio.js, js/ui.js          procedural sound, control panel
 js/main.js                     bootstrap, loop, input, lightning, capture hooks
-film/                          film page served by the live site (web copy of the film)
+film/                          rendered film and standalone local player
 video/                         the film itself: motion-design page, cue sheet, renderer, soundtrack
 wrangler.jsonc, .assetsignore  Cloudflare Worker (static assets) config
 docs/CONTRACT.md               module interfaces and the realism target list
