@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rain on Glass: how it was made</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="fx"></canvas>
+    <div id="bank"></div>
+    <div id="world"></div>
+    <div id="ovl"></div>
+  </div>
+  <!-- timing: the single source of truth -->
+  <script src="cues.js"></script>
+  <!-- engine -->
+  <script src="lib.js"></script>
+  <script src="rain.js"></script>
+  <script src="fx.js"></script>
+  <script src="main.js"></script>
+  <script src="parts.js"></script>
+  <!-- scenes (registration order = draw order of their updates) -->
+  <script src="s_bg.js"></script>
+  <script src="s_open.js"></script>
+  <script src="s_prompt.js"></script>
+  <script src="s_real.js"></script>
+  <script src="s_contract.js"></script>
+  <script src="s_agents.js"></script>
+  <script src="s_layers.js"></script>
+  <script src="s_judge.js"></script>
+  <script src="s_results.js"></script>
+</body>
+</html>

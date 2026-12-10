@@ -1,0 +1,16 @@
+# Only the app (index.html, css/, js/), film/ and shadertoy/ are served by the Worker.
+.git
+.gitignore
+.assetsignore
+.wrangler
+wrangler.jsonc
+node_modules
+tools
+out
+video
+docs
+README.md
+LICENSE
+*.mp4
+!film/*.mp4
+.gitattributes

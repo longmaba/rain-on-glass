@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Ultra-realistic real-time rain on a window, rendered with WebGL2.">
+  <title>Rain on Glass</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c3.4 4.3 6 7.9 6 11.2a6 6 0 0 1-12 0c0-3.3 2.6-6.9 6-11.2z' fill='%237fe3ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- The whole experience: main.js owns this canvas (WebGL2). -->
+  <canvas id="gl" aria-label="Rain running down a window at night. Drag to wipe the glass."></canvas>
+
+  <!-- Minimal loading indicator. main.js hides it (hidden attribute, display:none or a .hidden class all work). -->
+  <div id="loading" role="status" aria-live="polite">Preparing the glass&hellip;</div>
+
+  <!-- Readable error panel. main.js fills it and removes `hidden`. -->
+  <div id="error" role="alert" hidden></div>
+
+  <!-- RG.UI mounts the control panel here. -->
+  <div id="ui-root"></div>
+
+  <!-- Unobtrusive first-run hint; fades out by itself (pure CSS). -->
+  <div id="hint" aria-hidden="true"><span>drag to wipe the glass</span><span class="hint-desk"> · drop an image or video · <kbd>H</kbd> hides controls</span></div>
+
+  <!-- Classic scripts, in contract order. No modules, no network: works from file://. -->
+  <script src="js/params.js"></script>
+  <script src="js/shaders/common.js"></script>
+  <script src="js/shaders/scene.js"></script>
+  <script src="js/shaders/blur.js"></script>
+  <script src="js/shaders/water.js"></script>
+  <script src="js/shaders/glass.js"></script>
+  <script src="js/shaders/post.js"></script>
+  <script src="js/gl.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

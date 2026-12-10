@@ -1,0 +1,76 @@
+/* Rain on Glass film: styles. Every animated property is written per frame by JS (no CSS transitions). */
+@font-face { font-family: 'BahnV'; src: local('Bahnschrift'); font-weight: 300 700; font-stretch: 75% 100%; }
+
+:root {
+  --amber: #ffb24a;
+  --cyan: #7fe3ff;
+  --white: #f3f5f7;
+  --dim: rgba(243, 245, 247, 0.58);
+  --faint: rgba(243, 245, 247, 0.32);
+  --hair: rgba(255, 255, 255, 0.16);
+  --claude: #d97757;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+body { width: 100vw; height: 100vh; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000;
+  transform-origin: 0 0; color: var(--white); font-family: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+#fx { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#world, .layer, .scene { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#world { transform-origin: 960px 540px; }
+.scene { display: none; pointer-events: none; }
+#bank { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; visibility: hidden; overflow: hidden; }
+.rain-frame { position: absolute; left: 0; top: 0; border: 0; display: block; transform-origin: 0 0; background: #000; }
+
+/* ---- type system ---- */
+.disp { font-family: 'BahnV', 'Bahnschrift', sans-serif; font-variation-settings: 'wdth' 75, 'wght' 700; line-height: 0.92;
+  letter-spacing: -0.012em; white-space: nowrap; }
+.disp-light { font-family: 'BahnV', 'Bahnschrift', sans-serif; font-variation-settings: 'wdth' 75, 'wght' 300; line-height: 0.92;
+  white-space: nowrap; }
+.label { font-family: 'BahnV', 'Bahnschrift', sans-serif; font-variation-settings: 'wdth' 100, 'wght' 500; text-transform: uppercase;
+  letter-spacing: 0.26em; font-size: 15px; white-space: nowrap; color: var(--dim); }
+.mono { font-family: 'Cascadia Code', 'Cascadia Mono', Consolas, monospace; font-variant-ligatures: none; white-space: pre; }
+.ch { display: inline-block; white-space: pre; }
+.wmask { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.06em 0.04em 0.1em; margin: -0.06em -0.04em -0.1em; }
+.w { display: inline-block; }
+.abs { position: absolute; }
+
+/* frosted glass */
+.glass { background: linear-gradient(180deg, rgba(22, 26, 32, 0.52), rgba(10, 12, 16, 0.58));
+  backdrop-filter: blur(26px) saturate(1.25); -webkit-backdrop-filter: blur(26px) saturate(1.25);
+  border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.10); }
+
+/* ---- scene header ---- */
+.hdr { position: absolute; left: 120px; top: 92px; }
+.hdr-title { margin-top: 18px; font-size: 92px; text-shadow: 0 3px 28px rgba(0, 0, 0, 0.55); }
+
+/* ---- odometer ---- */
+.odo { display: inline-flex; align-items: baseline; }
+.odo { font-feature-settings: 'tnum' 1; }
+.odo-col { position: relative; display: inline-block; overflow: hidden; height: 1em; line-height: 1em; vertical-align: top;
+  /* rolling digits fade at the column edges instead of being cut by a hard line */
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 15%, #000 85%, transparent); }
+.odo-strip { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; width: 100%; }
+.odo-d { display: block; height: 1em; line-height: 1em; text-align: center; }
+.odo-sizer { visibility: hidden; display: inline-block; }
+
+/* ---- overlays ---- */
+#ovl { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+#leakA, #leakB { position: absolute; left: 0; top: 0; width: 1600px; height: 1600px; margin: -800px 0 0 -800px; border-radius: 50%;
+  mix-blend-mode: screen; opacity: 0; }
+#leakA { background: radial-gradient(closest-side, rgba(255, 178, 74, 0.85), rgba(255, 120, 40, 0.35) 45%, rgba(255, 90, 20, 0) 100%); }
+#leakB { background: radial-gradient(closest-side, rgba(127, 227, 255, 0.75), rgba(60, 140, 255, 0.25) 50%, rgba(40, 80, 255, 0) 100%); }
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; mix-blend-mode: screen; }
+#streak { position: absolute; left: -200px; top: 539px; width: 2320px; height: 2px; opacity: 0;
+  background: linear-gradient(90deg, rgba(127, 227, 255, 0), rgba(127, 227, 255, 0.9) 35%, #fff 50%, rgba(127, 227, 255, 0.9) 65%, rgba(127, 227, 255, 0));
+  box-shadow: 0 0 18px 4px rgba(127, 227, 255, 0.55); mix-blend-mode: screen; }
+#vig { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 70% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.55) 100%); }
+#grain { position: absolute; inset: -128px; mix-blend-mode: overlay; opacity: 0.16; }
+#black { position: absolute; inset: 0; background: #000; opacity: 0; }
+
+/* HUD: the brand (5.2 - 9.0 only) */
+#brand { position: absolute; right: 120px; top: 96px; text-align: right; }
+

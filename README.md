@@ -1,0 +1,109 @@
+# Rain on Glass
+
+**[Try it live](https://rain-on-glass.longmaba.workers.dev)** · **[Watch how it was made (46 s film)](https://rain-on-glass.longmaba.workers.dev/film/)** · [Full-quality film download](https://github.com/longmaba/rain-on-glass/releases/latest)
+
+A real-time, photoreal "rain on a window at night" effect in WebGL2. The camera sits in a dark room,
+focused on the window. Outside is a procedural rainy city, rendered out of focus.
+
+**Run it:** double-click `index.html`. It needs no server, build step, or network, and has no dependencies.
+It works in any WebGL2 browser with float render targets (all current desktop Chrome, Edge, Firefox and Safari).
+On Windows, the first load spends about 5 s compiling shaders. Chrome caches them after that.
+
+## What it simulates
+
+| Layer | How |
+|---|---|
+| **Drops** | A CPU particle simulation (`js/sim.js`). Rain impacts follow a power-law size distribution and spray satellite droplets. Drops stay pinned until gravity beats contact-angle hysteresis, then slide in stick-slip motion over a friction field. Drops prefer pre-wetted paths, merge while conserving volume, absorb the droplets they sweep up, and leave beaded trails. |
+| **Mist** | Thousands of static micro-droplets plus a persistent fog-state texture. Sliding drops clear paths through it, which slowly re-mist with a noisy front. A finger wipe clears it and leaves beads along the stroke edges. |
+| **Water surface** | Every drop and droplet is splatted as an anisotropic, irregular teardrop metaball with an exact analytic gradient. The composite decodes this into a spherical-cap surface with a real contact angle. |
+| **Optics** | Each pixel is ray-traced through glass and water using Snell's law with total internal reflection. This produces the sharp, inverted, fisheye image of the city inside each drop, the dark TIR rim with a thin bright line inside it, Fresnel, room-lamp glints, and subtle dispersion. |
+| **Behind the glass** | A traced 3D night-city boulevard in HDR, with lit windows, traffic, signals, neon, and wet-street reflections. It goes through a physically based lens defocus (disc bokeh with cat's-eye vignetting and slight longitudinal chromatic aberration) and a very soft scatter blur for the mist. |
+| **Camera** | Bloom (Karis-filtered CoD chain), lateral chromatic aberration, natural vignette, ACES tonemapping, and luminance-dependent film grain. |
+| **Extras** | Lightning (multi-pulse flicker that lights the clouds, the room and the drop glints) and procedural WebAudio rain with glass ticks and thunder. You can drop in an image or video to use as the background. |
+
+## Controls
+
+- **Drag** on the glass to wipe it with a finger.
+- **Drop an image or video** onto the page to see it through the window.
+- **H** hides the controls, **Space** pauses, **F** goes fullscreen, **L** triggers lightning, **R** resets.
+- The panel has presets (Night drizzle, Downpour, After the storm, Fogged window, Windy squall) and every parameter.
+  Double-click a slider label to reset it.
+- URL parameters: `?preset=Downpour`, `?seed=7`, `?ui=0`, `?warm=25` (pre-warm seconds), and any
+  parameter key, e.g. `?fogAmount=0.5&dropSize=1.3`.
+- **Layer view:** `?layerView=1..5` (or the Quality panel) shows a single intermediate layer: 1 the sharp
+  city, 2 its bokeh, 3 the mist map, 4 the water drops as a normal map, 5 the raw composite.
+
+## Portable single-pass shader
+
+`shadertoy/rain_on_glass.glsl` is a fully procedural, single-pass version in Shadertoy format. It needs no buffers
+and no CPU simulation. Optionally, an image or video in `iChannel0` replaces the city. Paste it into
+Shadertoy, or port it to Unity, Unreal or Godot as a full-screen material; the porting notes are in the file header.
+`shadertoy/preview.html` runs it locally.
+
+## Deploy
+
+The live site is a static-assets-only Cloudflare Worker (`wrangler.jsonc`). `.assetsignore` makes sure
+only the app, `film/` and `shadertoy/` are uploaded:
+
+```
+npx wrangler deploy
+```
+
+Any static host works too: the app is plain files, so you can serve the folder as it is.
+
+## The film
+
+`video/` is the 46 s motion-design film about how this was made. It's a web page whose every frame is a
+pure function of time. The rain in it is the real app, embedded live and stepped frame by frame. The
+soundtrack is in `video/audio/`, and both read their timing from `video/cues.js`.
+
+```
+node video/render.js                      # full 1080p60 render -> out/video/film.mp4 (muxes video/audio/mix.wav)
+node video/render.js --sheet 1            # contact sheet, one frame per second
+node video/render.js --stills 2.5,29.2    # single frames
+node video/audio/build.js                 # rebuild the mix (needs the source WAVs, see below)
+```
+
+The finished mix (`video/audio/mix.wav`) is committed. The source one-shots and stems are not, to keep the
+repo small; `video/audio/src/SOURCES.json` records how each one was generated. The full-quality film
+(H.264 CRF 16) and a share copy are attached to the GitHub releases. `film/` holds the 22 MB web copy
+that the live site plays.
+
+## Layout
+
+```
+index.html, css/style.css      page + control panel
+js/params.js                   parameter schema, presets, uniform mapping
+js/shaders/common.js           shared GLSL (hashes, noise, ACES, sRGB)
+js/shaders/scene.js            procedural night city (HDR) + image/video mode
+js/shaders/blur.js             lens bokeh gather + dual-Kawase blur
+js/shaders/water.js            metaball drop field, fog-state update, trail stamps
+js/shaders/glass.js            the optical composite
+js/shaders/post.js             bloom, CA, vignette, ACES, grain
+js/gl.js, js/renderer.js       WebGL2 helpers and the 9-pass pipeline
+js/sim.js                      drop physics
+js/audio.js, js/ui.js          procedural sound, control panel
+js/main.js                     bootstrap, loop, input, lightning, capture hooks
+film/                          film page served by the live site (web copy of the film)
+video/                         the film itself: motion-design page, cue sheet, renderer, soundtrack
+wrangler.jsonc, .assetsignore  Cloudflare Worker (static assets) config
+docs/CONTRACT.md               module interfaces and the realism target list
+tools/                         headless test & capture tools (see below)
+```
+
+## Development tools
+
+These need `npm install` in `tools/` (puppeteer-core) and Chrome. They drive headless Chrome on the real GPU.
+
+```
+node tools/shadercheck.js                 # compile + link every shader program
+node tools/compiletime.js                 # cold compile time per program
+node tools/test-sim.js                    # simulation test suite (determinism, volume conservation, ...)
+node tools/capture.js --url "index.html?seed=3&preset=Downpour" --t 3 --out out/a.png [--seq 8 --dt 0.12] [--flashAt 2.9]
+node tools/preview-scene.js               # background city alone (sharp / bokeh / fog)
+node tools/preview-optics.js              # synthetic drop optics test sheet
+node tools/preview-shadertoy.js           # render the single-pass shader + 1080p benchmark
+```
+
+`capture.js` adds `capture=1` to the URL. In capture mode the simulation, lightning and grain are
+deterministic per seed, and `window.RAIN.advance(seconds)` steps the simulation at a fixed 1/60 s.

@@ -1,0 +1,2430 @@
+{
+ "about": "Sources of video/audio/build.js. All made with the earshot tools (make / sfx_render), 48 kHz stereo. Files with used:false are unused alternates kept for auditioning.",
+ "generated": "2026-12-10",
+ "counts": {
+  "total": 230,
+  "used": 199
+ },
+ "files": {
+  "amb/city_distant.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "amb",
+   "earshot": {
+    "design": "distant city ambience",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "amb/rain_street.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "amb",
+   "earshot": {
+    "design": "rain ambience (street)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "amb/rain_window_a.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "music fx",
+   "earshot": {
+    "design": "rain/window (loop)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "amb/rain_window_b.wav": {
+   "used": false,
+   "earshot": {
+    "design": "rain/window (loop)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "amb/room_tone.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "amb",
+   "earshot": {
+    "design": "room tone",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/bass_A2.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "bass",
+   "earshot": {
+    "design": "plucked bass note",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/bass_C3.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "bass",
+   "earshot": {
+    "design": "plucked bass note",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/bass_D3.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "bass",
+   "earshot": {
+    "design": "plucked bass note",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/bass_E2.wav": {
+   "used": false,
+   "earshot": {
+    "design": "plucked bass note",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/bass_F2.wav": {
+   "used": true,
+   "placements": 12,
+   "bus": "bass",
+   "earshot": {
+    "design": "plucked bass note",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/bass_G2.wav": {
+   "used": true,
+   "placements": 10,
+   "bus": "bass",
+   "earshot": {
+    "design": "plucked bass note",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/bassdrum_orch.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "music fx",
+   "earshot": {
+    "design": "bass_drum/orchestral",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/bloom_A3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "logo/bloom",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/brass_A1.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "music fx",
+   "earshot": {
+    "design": "brass/low",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/clap_electro_1.wav": {
+   "used": false,
+   "earshot": {
+    "design": "clap/electro",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/clap_electro_2.wav": {
+   "used": false,
+   "earshot": {
+    "design": "clap/electro",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/crash_dark.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "drums",
+   "earshot": {
+    "design": "dark crash cymbal",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/cymbal_orch.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "drums",
+   "earshot": {
+    "design": "cymbal/orchestral",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/cymbal_reverse.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "music fx",
+   "earshot": {
+    "design": "cymbal/reverse",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/cymbal_swell.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "music fx",
+   "earshot": {
+    "design": "swell/cymbal",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/drone_A1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "low drone",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_A3.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_A4.wav": {
+   "used": true,
+   "placements": 8,
+   "bus": "keys",
+   "cues": [
+    "whoosh"
+   ],
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_A5.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_B4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_B5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_C5.wav": {
+   "used": true,
+   "placements": 9,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_C6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_Cs6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_D5.wav": {
+   "used": true,
+   "placements": 6,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_D6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_E5.wav": {
+   "used": true,
+   "placements": 9,
+   "bus": "keys",
+   "cues": [
+    "whoosh"
+   ],
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_E6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_F5.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_G4.wav": {
+   "used": false,
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/felt_G5.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/felt_piano (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_A4.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_A5.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_B4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_B5.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_C5.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_C6.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_Cs6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_D5.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_D6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_E5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_E6.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_F5.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/glass_G5.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/glass_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_closed_1.wav": {
+   "used": false,
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_closed_2.wav": {
+   "used": false,
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_closed_3.wav": {
+   "used": false,
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_closed_4.wav": {
+   "used": false,
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_electro_1.wav": {
+   "used": false,
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_electro_2.wav": {
+   "used": false,
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_electro_3.wav": {
+   "used": false,
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_electro_4.wav": {
+   "used": false,
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/hat_open.wav": {
+   "used": true,
+   "placements": 10,
+   "bus": "drums",
+   "earshot": {
+    "design": "hat/electro (closed and open takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/kick_electro_A1.wav": {
+   "used": true,
+   "placements": 53,
+   "bus": "drums",
+   "earshot": {
+    "design": "kick/electro",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/kick_punch.wav": {
+   "used": true,
+   "placements": 54,
+   "bus": "drums",
+   "earshot": {
+    "design": "punchy kick",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padair_A4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/air",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padair_C5.wav": {
+   "used": true,
+   "placements": 8,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/air",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padair_E4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/air",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padair_F4.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/air",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padair_G4.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/air",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padglass_A4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/glass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padglass_C5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/glass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padglass_F4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/glass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padglass_G4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/glass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padwarm_A3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/warm",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padwarm_C4.wav": {
+   "used": true,
+   "placements": 8,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/warm",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padwarm_E3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/warm",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padwarm_F3.wav": {
+   "used": true,
+   "placements": 7,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/warm",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/padwarm_G3.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "pads",
+   "earshot": {
+    "design": "pad/warm",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_A3.wav": {
+   "used": true,
+   "placements": 6,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_A4.wav": {
+   "used": true,
+   "placements": 7,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_B3.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_B4.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_C4.wav": {
+   "used": true,
+   "placements": 8,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_C5.wav": {
+   "used": true,
+   "placements": 6,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_D4.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_D5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_E4.wav": {
+   "used": true,
+   "placements": 6,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_E5.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_F4.wav": {
+   "used": true,
+   "placements": 6,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_G4.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_G5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/pluck_Gs4.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "keys",
+   "earshot": {
+    "design": "note/soft_pluck (pitch in the file name)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/room_snap_1.wav": {
+   "used": true,
+   "placements": 7,
+   "bus": "drums",
+   "earshot": {
+    "tool": "make",
+    "want": "a finger snap in a small room",
+    "recipe": {
+     "space": "room",
+     "layers": [
+      {
+       "sound": "snap/finger",
+       "highpass": 400
+      },
+      {
+       "sound": "tap/knuckle",
+       "highpass": 150,
+       "lowpass": 5000,
+       "gain": -8
+      }
+     ]
+    },
+    "n": 2,
+    "take": 1,
+    "note": "the room snap under the glass-tap backbeat"
+   }
+  },
+  "music/room_snap_2.wav": {
+   "used": true,
+   "placements": 9,
+   "bus": "drums",
+   "earshot": {
+    "tool": "make",
+    "same_as": "music/room_snap_1.wav",
+    "take": 2
+   }
+  },
+  "music/snare_electro.wav": {
+   "used": true,
+   "placements": 16,
+   "bus": "drums",
+   "earshot": {
+    "design": "electro snare",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/strings_A3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "string-ensemble pad",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/strings_C4.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "pads",
+   "earshot": {
+    "design": "string-ensemble pad",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/strings_E3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "pads",
+   "earshot": {
+    "design": "string-ensemble pad",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/strings_F3.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "pads",
+   "earshot": {
+    "design": "string-ensemble pad",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/strings_G3.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "pads",
+   "earshot": {
+    "design": "string-ensemble pad",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/sub_A1.wav": {
+   "used": true,
+   "placements": 12,
+   "bus": "bass",
+   "earshot": {
+    "design": "note/sub_bass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/sub_C2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "bass",
+   "earshot": {
+    "design": "note/sub_bass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/sub_D2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "bass",
+   "earshot": {
+    "design": "note/sub_bass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/sub_E1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "bass",
+   "earshot": {
+    "design": "note/sub_bass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/sub_F1.wav": {
+   "used": true,
+   "placements": 7,
+   "bus": "bass",
+   "earshot": {
+    "design": "note/sub_bass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/sub_G1.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "bass",
+   "earshot": {
+    "design": "note/sub_bass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/tick_wood_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "drums",
+   "earshot": {
+    "design": "tick/wood",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/tick_wood_2.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "drums",
+   "earshot": {
+    "design": "tick/wood",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/tick_wood_3.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "drums",
+   "earshot": {
+    "design": "tick/wood",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/timpani_roll_E2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "music fx",
+   "earshot": {
+    "design": "roll/timpani",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/tom_floor_1.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "music fx",
+   "earshot": {
+    "design": "toms",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/tom_floor_2.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "music fx",
+   "earshot": {
+    "design": "toms",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/tom_mid_1.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "music fx",
+   "earshot": {
+    "design": "toms",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "music/tom_mid_2.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "music fx",
+   "earshot": {
+    "design": "toms",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/card_0.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "cardIn"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/card_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "cardIn"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/card_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "cardIn"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/card_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "cardIn"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/card_4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "cardIn"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/card_5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "cardIn"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/chip_0.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "chip"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/chip_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "chip"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/chip_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "chip"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/chip_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "chip"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/chip_4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "chip"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/chip_5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "chip"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/chip_6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "chip"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/chip_7.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "chip"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/collapse_glass.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "collapse"
+   ],
+   "earshot": {
+    "design": "cinematic impact / sub drop / glass sparkle layers",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/collapse_impact.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "collapse"
+   ],
+   "earshot": {
+    "design": "cinematic impact / sub drop / glass sparkle layers",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/collapse_impact_b.wav": {
+   "used": false,
+   "earshot": {
+    "design": "cinematic impact / sub drop / glass sparkle layers",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/collapse_impact_c.wav": {
+   "used": false,
+   "earshot": {
+    "design": "cinematic impact / sub drop / glass sparkle layers",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/collapse_shimmer.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "sfx",
+   "earshot": {
+    "design": "cinematic impact / sub drop / glass sparkle layers",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/collapse_sub.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "collapse"
+   ],
+   "earshot": {
+    "design": "cinematic impact / sub drop / glass sparkle layers",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/counter_tick_1.wav": {
+   "used": true,
+   "placements": 13,
+   "bus": "sfx",
+   "cues": [
+    "counter",
+    "counterLock",
+    "cardIn"
+   ],
+   "earshot": {
+    "design": "small tick",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/counter_tick_2.wav": {
+   "used": true,
+   "placements": 10,
+   "bus": "sfx",
+   "cues": [
+    "stat"
+   ],
+   "earshot": {
+    "design": "small tick",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/counter_tick_3.wav": {
+   "used": false,
+   "earshot": {
+    "design": "small tick",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/drop_plink_A5.wav": {
+   "used": false,
+   "earshot": {
+    "design": "tuned plink (replaced by drop_water_*)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/drop_plink_E5.wav": {
+   "used": false,
+   "earshot": {
+    "design": "tuned plink (replaced by drop_water_*)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/drop_thump_A1.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "sfx",
+   "cues": [
+    "dropHit",
+    "enter"
+   ],
+   "earshot": {
+    "design": "low thump",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/drop_water_1.wav": {
+   "used": true,
+   "placements": 92,
+   "bus": "drums",
+   "cues": [
+    "dropHit"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "water/drop",
+    "n": 3,
+    "seed": 0,
+    "take": 1,
+    "note": "learned from public-domain recordings; describe: \"a water drop\" z 3.57, AudioSet Plop 0.82"
+   }
+  },
+  "sfx/drop_water_2.wav": {
+   "used": true,
+   "placements": 75,
+   "bus": "drums",
+   "cues": [
+    "fadeBlack"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "water/drop",
+    "n": 3,
+    "seed": 0,
+    "take": 2,
+    "note": "describe: \"a water drop\" z 3.08"
+   }
+  },
+  "sfx/dropfall_swish.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "dropFall"
+   ],
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/end_impact.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "endHit"
+   ],
+   "earshot": {
+    "design": "cinematic impact / sub drop / glass sparkle layers",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/end_sub.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "endHit"
+   ],
+   "earshot": {
+    "design": "cinematic impact / sub drop / glass sparkle layers",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/enter_1.wav": {
+   "used": false,
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/enter_2.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "sfx",
+   "cues": [
+    "enter"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/enter_3.wav": {
+   "used": false,
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/finger_smear_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "fingerWipe"
+   ],
+   "earshot": {
+    "tool": "make",
+    "want": "a wet fingertip squeaking across window glass",
+    "recipe": {
+     "dur": 0.16,
+     "space": "dry",
+     "layers": [
+      {
+       "sound": "door/creak",
+       "pitch": 12,
+       "highpass": 700,
+       "lowpass": 9000,
+       "fade_in": 0.012,
+       "fade_out": 0.04
+      },
+      {
+       "sound": "slide/sweep",
+       "pitch": 5,
+       "highpass": 1800,
+       "gain": -12,
+       "fade_out": 0.05
+      }
+     ]
+    },
+    "n": 3,
+    "take": 1,
+    "note": "describe: \"a quick swipe\" z 3.59 (the smear of the finger wipe)"
+   }
+  },
+  "sfx/finger_smear_2.wav": {
+   "used": false,
+   "earshot": {
+    "tool": "make",
+    "same_as": "sfx/finger_smear_1.wav",
+    "take": 2
+   }
+  },
+  "sfx/finger_smear_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "earshot": {
+    "tool": "make",
+    "same_as": "sfx/finger_smear_1.wav",
+    "take": 3
+   }
+  },
+  "sfx/finger_squeak_1.wav": {
+   "used": false,
+   "earshot": {
+    "tool": "make",
+    "want": "a wet fingertip squeaking across window glass",
+    "recipe": {
+     "dur": 0.14,
+     "space": "dry",
+     "layers": [
+      {
+       "sound": "door/creak",
+       "seed": 1,
+       "pitch": 12,
+       "bend": [
+        [
+         0,
+         0
+        ],
+        [
+         0.14,
+         2
+        ]
+       ],
+       "highpass": 1000,
+       "lowpass": 8000,
+       "fade_in": 0.008,
+       "fade_out": 0.03
+      },
+      {
+       "sound": "tap/glass",
+       "highpass": 1500,
+       "gain": -14
+      }
+     ]
+    },
+    "n": 2,
+    "take": 1,
+    "note": "stick-slip squeak, tonal ~936 Hz"
+   }
+  },
+  "sfx/finger_squeak_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "earshot": {
+    "tool": "make",
+    "same_as": "sfx/finger_squeak_1.wav",
+    "take": 2
+   }
+  },
+  "sfx/gridin_whoosh.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "gridIn"
+   ],
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/key_1.wav": {
+   "used": false,
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/key_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "key"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/key_3.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "sfx",
+   "cues": [
+    "key"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/key_4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "key"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/key_5.wav": {
+   "used": true,
+   "placements": 6,
+   "bus": "sfx",
+   "cues": [
+    "key"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/key_6.wav": {
+   "used": true,
+   "placements": 4,
+   "bus": "sfx",
+   "cues": [
+    "key"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/key_7.wav": {
+   "used": false,
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/key_8.wav": {
+   "used": true,
+   "placements": 3,
+   "bus": "sfx",
+   "cues": [
+    "key"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/label_0.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/label_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/label_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/label_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/label_4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/label_glass_0.wav": {
+   "used": true,
+   "placements": 18,
+   "bus": "drums",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "A5",
+    "seed": 0
+   }
+  },
+  "sfx/label_glass_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "C6",
+    "seed": 1
+   }
+  },
+  "sfx/label_glass_2.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "D6",
+    "seed": 2
+   }
+  },
+  "sfx/label_glass_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "G6",
+    "seed": 3
+   }
+  },
+  "sfx/label_glass_4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "label"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "B6",
+    "seed": 4
+   }
+  },
+  "sfx/lens_0.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lens"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/lens_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lens"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/lens_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lens"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/lens_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lens"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/lens_glass_0.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lens"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "A5",
+    "seed": 5
+   }
+  },
+  "sfx/lens_glass_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lens"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "C6",
+    "seed": 6
+   }
+  },
+  "sfx/lens_glass_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lens"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "D6",
+    "seed": 20,
+    "n": 6,
+    "take": 4,
+    "note": "take with the fundamental above the +1.7 st glass partial"
+   }
+  },
+  "sfx/lens_glass_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lens"
+   ],
+   "earshot": {
+    "tool": "make",
+    "sound": "tick/glass",
+    "pitch": "F6",
+    "seed": 30,
+    "n": 6,
+    "take": 5,
+    "note": "take with the partial 6 dB under the fundamental"
+   }
+  },
+  "sfx/lightning_crack.wav": {
+   "used": true,
+   "placements": 5,
+   "bus": "sfx",
+   "cues": [
+    "lightning",
+    "lightningPulse"
+   ],
+   "earshot": {
+    "design": "thunder/crack, thunder/roll",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/node_0.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "node"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/node_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "node"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/node_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "node"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/node_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "node"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/node_4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "node"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/node_5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "node"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/node_6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "node"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/node_7.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "node"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/pulse_shimmer.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "pulse"
+   ],
+   "earshot": {
+    "design": "shimmer",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/riser_revcym.wav": {
+   "used": false,
+   "earshot": {
+    "design": "riser",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/riser_shepard.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "riser"
+   ],
+   "earshot": {
+    "design": "riser",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/riser_tension.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "riser"
+   ],
+   "earshot": {
+    "design": "riser",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/space_1.wav": {
+   "used": true,
+   "placements": 6,
+   "bus": "sfx",
+   "cues": [
+    "key",
+    "enter"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/space_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "key"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/space_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "key"
+   ],
+   "earshot": {
+    "design": "keyboard key presses (takes)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stackin_hit.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stackIn"
+   ],
+   "earshot": {
+    "tool": "sfx_render",
+    "sound": "cut_hit/air",
+    "pitch": "F1",
+    "seed": 4105,
+    "note": "verified byte-identical to a fresh render"
+   }
+  },
+  "sfx/stackin_shimmer.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "earshot": {
+    "design": "shimmer",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stamp_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stamp"
+   ],
+   "earshot": {
+    "design": "rubber stamp / punch thud",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stamp_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stamp"
+   ],
+   "earshot": {
+    "design": "rubber stamp / punch thud",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stamp_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stamp"
+   ],
+   "earshot": {
+    "design": "rubber stamp / punch thud",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stamp_4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stamp"
+   ],
+   "earshot": {
+    "design": "rubber stamp / punch thud",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stamp_5.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stamp"
+   ],
+   "earshot": {
+    "design": "rubber stamp / punch thud",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stamp_6.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stamp"
+   ],
+   "earshot": {
+    "design": "rubber stamp / punch thud",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stamp_7.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stamp"
+   ],
+   "earshot": {
+    "design": "rubber stamp / punch thud",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stamp_punch.wav": {
+   "used": true,
+   "placements": 8,
+   "bus": "sfx",
+   "cues": [
+    "stamp"
+   ],
+   "earshot": {
+    "design": "rubber stamp / punch thud",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stat_0.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stat"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stat_1.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stat"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stat_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stat"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stat_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stat"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/stat_4.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "stat"
+   ],
+   "earshot": {
+    "design": "tuned UI tick or pop (rising pitch through the series)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/subtitle_shimmer.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "subtitle"
+   ],
+   "earshot": {
+    "design": "shimmer",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/thunder_a.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "earshot": {
+    "design": "thunder/crack, thunder/roll",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/thunder_b.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "earshot": {
+    "design": "thunder/crack, thunder/roll",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/thunder_clap_a.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lightning"
+   ],
+   "earshot": {
+    "design": "thunder/crack, thunder/roll",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/thunder_clap_b.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "lightning"
+   ],
+   "earshot": {
+    "design": "thunder/crack, thunder/roll",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/tick_glass.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "whoosh"
+   ],
+   "earshot": {
+    "design": "tick/glass",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/title_hit_1.wav": {
+   "used": true,
+   "placements": 2,
+   "bus": "sfx",
+   "cues": [
+    "titleHit",
+    "stamp"
+   ],
+   "earshot": {
+    "design": "short dry title hits",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/title_hit_2.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "titleHit"
+   ],
+   "earshot": {
+    "design": "short dry title hits",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/title_hit_3.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "earshot": {
+    "design": "short dry title hits",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/title_hit_3k.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "titleHit"
+   ],
+   "earshot": {
+    "design": "short dry title hits",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/title_thock.wav": {
+   "used": true,
+   "placements": 8,
+   "bus": "sfx",
+   "cues": [
+    "titleHit",
+    "stackIn"
+   ],
+   "earshot": {
+    "design": "short dry title hits",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/whoosh_to_agents.wav": {
+   "used": false,
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/whoosh_to_contract.wav": {
+   "used": false,
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/whoosh_to_judge.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "whoosh"
+   ],
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/whoosh_to_layers.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "whoosh"
+   ],
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/whoosh_to_prompt.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "whoosh"
+   ],
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/whoosh_to_real.wav": {
+   "used": false,
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/whoosh_to_results.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "whoosh"
+   ],
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/wipe_air.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "wipe"
+   ],
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/wipe_gust.wav": {
+   "used": false,
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/wipe_swipe.wav": {
+   "used": false,
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/wipe_swipe_b.wav": {
+   "used": false,
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  },
+  "sfx/zoom_whoosh.wav": {
+   "used": true,
+   "placements": 1,
+   "bus": "sfx",
+   "cues": [
+    "zoom"
+   ],
+   "earshot": {
+    "design": "motion whoosh / air swipe (peak aimed with apex)",
+    "note": "made with earshot in the first session; exact request not recorded"
+   }
+  }
+ }
+}
