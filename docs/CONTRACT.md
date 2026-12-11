@@ -203,11 +203,12 @@ Procedural WebAudio only (no files). Starts only after a user gesture.
 
 ### main.js: window.RAIN (capture/test hooks)
 URL params: `seed` (int), `warm` (pre-warm seconds, default 25), `capture=1` (deterministic: fixed
-dt 1/60, no autoplay, `preserveDrawingBuffer`), `preset=<name>`, `ui=0`, and any schema key, e.g.
-`?fogAmount=0.4`.
+dt 1/60, no autoplay, `preserveDrawingBuffer`), `preset=<name>`, `ui=0`, `fps=<n>` (frame-rate cap),
+and any schema key, e.g. `?fogAmount=0.4`.
 ```js
 window.RAIN = { ready: false, error: null, params, sim, renderer,
-  setParams(obj), advance(seconds) /* → Promise, renders frames at 1/60 */, stats() };
+  setParams(obj), advance(seconds) /* → Promise, renders frames at 1/60 */, stats(),
+  setMaxFps(n) /* 0/NaN/negative removes the cap */, setSuspended(bool) /* parks the loop, last frame stays */ };
 ```
 `main.js` also: rAF loop, resize handling, pointer drag (wipe the glass), drag-and-drop image/video,
 lightning scheduler (random double-flash flicker → `u_lightning`, thunder via audio), the `H` key

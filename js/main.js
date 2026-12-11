@@ -8,10 +8,12 @@
  *                    no adaptive quality; drive it with window.RAIN.advance(seconds)
  *   preset=<name>    RG.PRESETS key (case/space-insensitive, e.g. preset=Downpour or preset=night-drizzle)
  *   ui=0             start with the UI and the hint hidden ('H' brings them back)
+ *   fps=<n>          cap the frame rate at n fps (1..240; default: every display refresh)
  *   <schema key>=v   any RG.PARAM_SCHEMA key, e.g. ?fogAmount=0.4&lightning=0
  *
  * window.RAIN = { ready, error, params, sim, renderer, ui, audio, capture, seed,
- *                 setParams(obj), advance(seconds) -> Promise, stats(), flash(), reset(), setPaused(bool) }
+ *                 setParams(obj), advance(seconds) -> Promise, stats(), flash(), reset(), setPaused(bool),
+ *                 setMaxFps(n), setSuspended(bool) }
  */
 window.RG = window.RG || {};
 
@@ -77,6 +79,8 @@ window.RG = window.RG || {};
   let lastNow = 0;
   let running = false;
   let fatal = false;
+  let frameInterval = 0;            // ms between drawn frames (frame cap); 0 = every display refresh
+  let suspended = false;            // setSuspended(true): the frame loop is stopped, the last frame stays up
 
   // Persistent per-frame objects (no allocation in the loop)
   const frameInfo = { time: 0, dt: 0, frame: 0, lightning: 0, params: null, drops: null, droplets: null, stamps: null };
@@ -100,6 +104,8 @@ window.RG = window.RG || {};
     flash: () => triggerLightning(),
     reset: resetGlass,
     setPaused: (b) => setPaused(b),
+    setMaxFps,
+    setSuspended,
   };
   window.RAIN = RAIN;
 
@@ -204,6 +210,7 @@ window.RG = window.RG || {};
       if (sim) sim.setParams(params);
       for (const k of changed) paramChanged(k);
       if (ui) safeCall(ui, 'refresh');
+      redrawSuspended();
     }
     return params;
   }
@@ -395,6 +402,9 @@ window.RG = window.RG || {};
   function tick(now) {
     if (!running) return;
     rafId = requestAnimationFrame(tick);
+    // Frame cap: skip display refreshes until a full interval has passed since the last drawn frame (1.5 ms
+    // of slack for rAF jitter), so the rate snaps to the nearest refresh divisor at or below the cap.
+    if (frameInterval > 0 && now - lastNow < frameInterval - 1.5) return;
     try {
       let dt = (now - lastNow) / 1000;
       lastNow = now;
@@ -449,18 +459,21 @@ window.RG = window.RG || {};
     safeCall(ui, 'update', uiStats);
   }
 
-  /** Sustained < 40 fps (3 s, after a 4 s settle) lowers the pixel-ratio cap once. */
+  /** Sustained low fps (3 s, after a 4 s settle) lowers the pixel-ratio cap once. "Low" is < 40 fps, or
+   *  clearly below the cap when a frame cap is set. */
   function adaptQuality(now, fps, rawDt) {
     if (CAPTURE || perf.adapted || paused || document.hidden) { perf.lowWindows = 0; return; }
     if (now - perf.startedAt < 4000 || rawDt > 0.25) return;
-    perf.lowWindows = fps < 40 ? perf.lowWindows + 1 : 0;
+    // With a frame cap, "slow" means clearly below the cap (half of it: the cap snaps to a refresh divisor).
+    const low = frameInterval > 0 ? Math.min(40, 500 / frameInterval) : 40;
+    perf.lowWindows = fps < low ? perf.lowWindows + 1 : 0;
     if (perf.lowWindows < 12) return; // 12 x 250 ms
     perf.adapted = true;
     const eff = Math.min(window.devicePixelRatio || 1, params.pixelRatio);
     const s = schemaByKey.pixelRatio;
     const next = clamp(Math.floor(eff * 0.75 / s.step) * s.step, s.min, s.max);
     if (next < eff - 1e-6) {
-      console.info(TAG + ' adaptive quality: ~' + Math.round(fps) + ' fps < 40, lowering pixelRatio ' +
+      console.info(TAG + ' adaptive quality: ~' + Math.round(fps) + ' fps < ' + Math.round(low) + ', lowering pixelRatio ' +
         params.pixelRatio + ' -> ' + next);
       params.pixelRatio = next;
       paramChanged('pixelRatio');
@@ -510,6 +523,8 @@ window.RG = window.RG || {};
       time: Math.round(simTime * 1000) / 1000,
       frame: frameNo,
       paused,
+      suspended,
+      maxFps: frameInterval > 0 ? Math.round(1000 / frameInterval) : 0,
       lightning: Math.round(LN.value * 1000) / 1000,
       seed: SEED,
       sim: sim ? sim.stats() : null,
@@ -533,6 +548,46 @@ window.RG = window.RG || {};
     uiStats.paused = paused;
     if (ui) safeCall(ui, 'setPaused', paused);   // optional UI extra (pause button state)
     return paused;
+  }
+
+  /** RAIN.setMaxFps(n): caps the frame rate. 0, NaN or a negative value removes the cap. Returns the cap. */
+  function setMaxFps(n) {
+    n = +n;
+    frameInterval = n > 0 ? 1000 / clamp(n, 1, 240) : 0;
+    perf.lowWindows = 0;
+    return frameInterval > 0 ? Math.round(1000 / frameInterval) : 0;
+  }
+
+  function startLoop() {
+    running = true;
+    lastNow = performance.now();
+    perf.t0 = lastNow;
+    perf.frames = 0;
+    perf.lowWindows = 0;
+    perf.startedAt = lastNow;       // adaptive quality settles again after every (re)start
+    rafId = requestAnimationFrame(tick);
+  }
+
+  /** While suspended nothing draws: apply a pending resize and render the current state once. */
+  function redrawSuspended() {
+    if (!suspended || !RAIN.ready || RAIN.error || !renderer || renderer.lost) return;
+    if (needResize) applyResize();
+    renderFrame(0);
+  }
+
+  /**
+   * RAIN.setSuspended(bool): stops (or restarts) the frame loop. Nothing is simulated or drawn while
+   * suspended and the last frame stays on the canvas, so an embedding host (e.g. a desktop wallpaper) can
+   * park the page at no GPU cost. setParams() and resizes still redraw once. Ignored in capture mode.
+   */
+  function setSuspended(s) {
+    s = !!s;
+    if (CAPTURE || s === suspended) return suspended;
+    suspended = s;
+    if (!RAIN.ready || fatal || RAIN.error) return suspended;   // init() starts the loop unless suspended
+    if (s) { running = false; cancelAnimationFrame(rafId); }
+    else startLoop();
+    return suspended;
   }
 
   function setUiVisible(v) {
@@ -872,8 +927,8 @@ window.RG = window.RG || {};
       console.warn(TAG + ' drop: no image or video file');
     });
 
-    window.addEventListener('resize', () => { needResize = true; });
-    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { needResize = true; }).observe(canvas);
+    window.addEventListener('resize', () => { needResize = true; redrawSuspended(); });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { needResize = true; redrawSuspended(); }).observe(canvas);
     watchDevicePixelRatio();
     document.addEventListener('visibilitychange', () => {
       // Avoid a giant dt (and a bogus low-fps reading) after the tab comes back.
@@ -933,6 +988,7 @@ window.RG = window.RG || {};
       for (const s of RG.PARAM_SCHEMA) schemaByKey[s.key] = s;
       params = initialParams();
       RAIN.params = params;
+      setMaxFps(parseFloat(qs.get('fps')));
 
       renderer = new RG.Renderer(canvas, { preserveDrawingBuffer: CAPTURE, params });
       RAIN.renderer = renderer;
@@ -982,13 +1038,7 @@ window.RG = window.RG || {};
       console.info(TAG + ' ready: ' + renderer.width + 'x' + renderer.height + ', seed ' + SEED + ', shaders ' +
         Math.round(compileMs) + ' ms, warm ' + WARM + ' s in ' + Math.round(warmMs) + ' ms' + (CAPTURE ? ' (capture mode)' : ''));
 
-      if (!CAPTURE) {
-        running = true;
-        lastNow = performance.now();
-        perf.t0 = lastNow;
-        perf.startedAt = lastNow;
-        rafId = requestAnimationFrame(tick);
-      }
+      if (!CAPTURE && !suspended) startLoop();
     } catch (e) {
       fatal = true;
       running = false;
