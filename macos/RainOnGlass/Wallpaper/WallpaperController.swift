@@ -156,7 +156,8 @@ import Observation
             let state = PageState.make(settings: settings,
                                        isPrimary: id == primaryID,
                                        suspendReason: suspendReason,
-                                       background: background)
+                                       background: background,
+                                       screenLongSide: max(screen.frame.width, screen.frame.height))
 
             if var entry = entries[id] {
                 if entry.window.frame != screen.frame {

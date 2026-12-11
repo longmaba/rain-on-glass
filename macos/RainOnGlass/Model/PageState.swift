@@ -13,6 +13,7 @@ struct PageState: Equatable, Encodable {
 
     var params: [String: Double]
     var maxFps: Int
+    var backgroundFps: Double
     var suspended: Bool
     var background: Background?
 
@@ -36,7 +37,7 @@ struct PageState: Equatable, Encodable {
     }
 
     func pageURL(seed: Int) -> URL {
-        var parts = ["ui=0", "seed=\(seed)", "fps=\(maxFps)"]
+        var parts = ["ui=0", "seed=\(seed)", "fps=\(maxFps)", "bgfps=\(Self.format(backgroundFps))"]
         for key in params.keys.sorted() {
             if let value = params[key] {
                 // audio is always written as 0: main.js only starts URL-requested audio from a user
@@ -53,11 +54,13 @@ struct PageState: Equatable, Encodable {
     }
 
     static func make(settings: WallpaperSettings, isPrimary: Bool, suspendReason: SuspendReason?,
-                     background: Background?) -> PageState {
+                     background: Background?, screenLongSide: Double) -> PageState {
         let audioOn = settings.soundEnabled && isPrimary && suspendReason == nil
         return PageState(
-            params: settings.pageParams(audioOn: audioOn),
+            params: settings.pageParams(audioOn: audioOn,
+                                        pixelRatio: settings.quality.pixelRatio(forLongSidePoints: screenLongSide)),
             maxFps: settings.frameRate,
+            backgroundFps: Double(settings.frameRate) / Double(settings.quality.backgroundDivisor),
             suspended: suspendReason != nil,
             background: background
         )

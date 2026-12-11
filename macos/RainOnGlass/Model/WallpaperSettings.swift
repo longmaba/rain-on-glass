@@ -53,7 +53,7 @@ import Observation
         var soundEnabled = false
         var volume = 0.6
         var quality = Quality.high
-        var frameRate = 30
+        var frameRate = 60
         var backgroundSource = BackgroundSource.city
         var bookmark: Data?
         var displayMode = DisplayMode.all
@@ -82,7 +82,7 @@ import Observation
                 }
             }
         }
-        if !allowedFrameRates.contains(frameRate) { frameRate = 30 }
+        if !allowedFrameRates.contains(frameRate) { frameRate = 60 }
 
         self.isEnabled = isEnabled
         self.look = look
@@ -196,11 +196,12 @@ import Observation
 
     /// The full parameter set for the web page: the look, the quality-derived keys, audio and volume,
     /// layerView forced to the final image. Only keys that exist in the schema are emitted.
-    func pageParams(audioOn: Bool) -> [String: Double] {
+    /// `pixelRatio` is per screen: quality is a pixel budget, so it depends on the screen's size.
+    func pageParams(audioOn: Bool, pixelRatio: Double) -> [String: Double] {
         var result: [String: Double] = [:]
         func put(_ key: String, _ value: Double) { if schema[key] != nil { result[key] = value } }
         for (key, value) in look { put(key, value) }
-        put("pixelRatio", quality.pixelRatio)
+        put("pixelRatio", pixelRatio)
         put("waterResolution", quality.waterResolution)
         put("bokehSamples", quality.bokehSamples)
         put("audio", audioOn ? 1 : 0)

@@ -280,7 +280,7 @@ struct PerformanceSettingsTab: View {
                 }
                 .pickerStyle(.segmented)
             } footer: {
-                Text("Higher quality renders more pixels and smoother blur. Lower quality and frame rates use less energy.")
+                Text("Quality sets the render resolution, the blur quality and how often the scene behind the glass refreshes. Lower quality and frame rates use less energy.")
             }
             Section("Status") {
                 LabeledContent("Rendering", value: renderingText)

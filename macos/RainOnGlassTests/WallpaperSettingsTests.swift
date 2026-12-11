@@ -11,7 +11,7 @@ struct WallpaperSettingsTests {
         withStore { defaults in
             let settings = makeSettings(defaults)
             #expect(settings.isEnabled)
-            #expect(settings.frameRate == 30)
+            #expect(settings.frameRate == 60)
             #expect(settings.quality == .high)
             #expect(!settings.soundEnabled)
             #expect(settings.isDefaultLook)
@@ -141,7 +141,7 @@ struct WallpaperSettingsTests {
             defaults.setData(Data([0xde, 0xad, 0xbe, 0xef]), forKey: WallpaperSettings.storageKey)
             let settings = makeSettings(defaults)
             #expect(settings.isDefaultLook)
-            #expect(settings.frameRate == 30)
+            #expect(settings.frameRate == 60)
         }
     }
 
@@ -170,15 +170,15 @@ struct WallpaperSettingsTests {
             let settings = makeSettings(defaults)
             for quality in Quality.allCases {
                 settings.quality = quality
-                let params = settings.pageParams(audioOn: true)
-                #expect(params["pixelRatio"] == quality.pixelRatio)
+                let params = settings.pageParams(audioOn: true, pixelRatio: quality.pixelRatio(forLongSidePoints: 2560))
+                #expect(params["pixelRatio"] == quality.pixelRatio(forLongSidePoints: 2560))
                 #expect(params["waterResolution"] == quality.waterResolution)
                 #expect(params["bokehSamples"] == quality.bokehSamples)
                 #expect(params["audio"] == 1)
                 #expect(params["layerView"] == 0)
                 #expect(params["volume"] == 0.6)
                 #expect(params["pixelRatio"] != nil)
-                let off = settings.pageParams(audioOn: false)
+                let off = settings.pageParams(audioOn: false, pixelRatio: 1)
                 #expect(off["audio"] == 0)
             }
         }

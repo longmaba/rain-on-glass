@@ -40,25 +40,31 @@ struct WallpaperPageTests {
     struct StateOptions {
         var preset: String?
         var frameRate: Int = 30
+        var quality: Quality?
         var sound = false
         var volume = 0.0
         var suspended = false
         var background: PageState.Background?
     }
 
-    static func makeState(_ configure: (inout StateOptions) -> Void = { _ in }) -> PageState {
+    static func makeState(lightningOff: Bool = false, _ configure: (inout StateOptions) -> Void = { _ in }) -> PageState {
         var options = StateOptions()
         configure(&options)
         return withStore { defaults in
             let settings = WallpaperSettings(schema: testSchema, defaults: defaults)
             if let preset = options.preset { settings.applyPreset(preset) }
+            if let quality = options.quality { settings.quality = quality }
             settings.frameRate = options.frameRate
             settings.soundEnabled = options.sound
             settings.volume = options.volume
             let audioOn = options.sound && !options.suspended
-            return PageState(params: settings.pageParams(audioOn: audioOn),
-                             maxFps: options.frameRate, suspended: options.suspended,
-                             background: options.background)
+            var state = PageState(params: settings.pageParams(audioOn: audioOn, pixelRatio: settings.quality.pixelRatio(forLongSidePoints: 2560)),
+                                  maxFps: options.frameRate,
+                                  backgroundFps: Double(options.frameRate) / Double(settings.quality.backgroundDivisor),
+                                  suspended: options.suspended,
+                                  background: options.background)
+            if lightningOff { state.params["lightning"] = 0 }
+            return state
         }
     }
 
@@ -126,9 +132,16 @@ struct WallpaperPageTests {
         #expect(phase == .ready)
         #expect(await Self.evalDouble(fixture.page, "RAIN.params.rainIntensity") == 0.95)
         #expect(await Self.evalInt(fixture.page, "RAIN.stats().maxFps") == 30)
+        #expect(await Self.evalInt(fixture.page, "RAIN.stats().backgroundFps") == 15)  // fixture: 30 fps, High (every 2nd frame)
         let display = await Self.evalString(fixture.page,
             "getComputedStyle(document.getElementById('ui-root')).display")
         #expect(display == "none")
+        // The bridge pushes backgroundFps changes through RAIN.setBackgroundFps.
+        fixture.page.apply(Self.makeState { $0.preset = "Downpour"; $0.quality = .ultra })
+        let ultra = await Self.waitFor(5) {
+            await Self.evalInt(fixture.page, "RAIN.stats().backgroundFps") == 30
+        }
+        #expect(ultra)
     }
 
     // MARK: T3 apply
@@ -205,6 +218,31 @@ struct WallpaperPageTests {
         let capped60 = await measure(seconds: 2)
         print("T5: frames over 2 s at cap 60: \(capped60)")
         #expect(capped60 >= 70)
+    }
+
+    // MARK: T5b background refresh rate
+
+    @Test(.enabled(if: DisplaySession.isRenderingPossible,
+                   "needs an unlocked, awake display: WebKit suspends rAF while the screen is locked or asleep"))
+    func t5bBackgroundRefresh() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        // Lightning off from the start: a random flash would force extra refreshes and inflate the count.
+        fixture.page.load(Self.makeState(lightningOff: true) { $0.frameRate = 60 })
+        let phase = await Self.waitForPhase(fixture.page, 60)
+        #expect(phase == .ready)
+        // High quality (divisor 2): the scene behind the glass refreshes on every 2nd frame.
+        try? await Task.sleep(for: .milliseconds(300))
+        let f1 = await Self.evalInt(fixture.page, "RAIN.stats().frame")
+        let b1 = await Self.evalInt(fixture.page, "RAIN.renderer.stats().backgroundRenders")
+        try? await Task.sleep(for: .seconds(2))
+        let f2 = await Self.evalInt(fixture.page, "RAIN.stats().frame")
+        let b2 = await Self.evalInt(fixture.page, "RAIN.renderer.stats().backgroundRenders")
+        let frames = f2 - f1, background = b2 - b1
+        print("T5b: frames over 2 s at 60 fps: \(frames), background renders: \(background)")
+        #expect(frames >= 70)
+        #expect(background >= Int((Double(frames) * 0.4).rounded(.down)) && background <= Int((Double(frames) * 0.6).rounded(.up) + 0.5),
+                "background renders must be 40-60% of the frame delta (every 2nd frame), got \(background) of \(frames)")
     }
 
     // MARK: T6 image background
