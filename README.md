@@ -28,8 +28,8 @@ On Windows, the first load spends about 5 s compiling shaders. Chrome caches the
 - **H** hides the controls, **Space** pauses, **F** goes fullscreen, **L** triggers lightning, **R** resets.
 - The panel has presets (Night drizzle, Downpour, After the storm, Fogged window, Windy squall) and every parameter.
   Double-click a slider label to reset it.
-- URL parameters: `?preset=Downpour`, `?seed=7`, `?ui=0`, `?warm=25` (pre-warm seconds), and any
-  parameter key, e.g. `?fogAmount=0.5&dropSize=1.3`.
+- URL parameters: `?preset=Downpour`, `?seed=7`, `?ui=0`, `?warm=25` (pre-warm seconds), `?fps=30`
+  (frame-rate cap), and any parameter key, e.g. `?fogAmount=0.5&dropSize=1.3`.
 - **Layer view:** `?layerView=1..5` (or the Quality panel) shows a single intermediate layer: 1 the sharp
   city, 2 its bokeh, 3 the mist map, 4 the water drops as a normal map, 5 the raw composite.
 
@@ -50,6 +50,25 @@ npx wrangler deploy
 ```
 
 Any static host works too: the app is plain files, so you can serve the folder as it is.
+
+## macOS wallpaper app
+
+`macos/` is a small native app that runs the effect as a live desktop wallpaper: one window per display
+behind the desktop icons, hosting this same `index.html` in a `WKWebView`. It lives in the menu bar
+(presets, rain, fog, wind, lightning, sound) and has a Settings window for every parameter, the scene
+behind the glass (the night city, your desktop picture, or any image or video), quality and frame rate.
+It stops drawing while the screen is locked or asleep, and optionally on battery.
+
+```
+cd macos
+make run        # build (Release) and open build/Rain on Glass.app
+make test       # unit + WebKit integration tests
+make project && open RainOnGlass.xcodeproj
+```
+
+It needs macOS 14+, Xcode 26+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); the
+Xcode project is generated from `macos/project.yml`. The app bundles `index.html`, `css/` and `js/` at build
+time and drives the page through `window.RAIN` (`setParams`, `setMaxFps`, `setSuspended`).
 
 ## The film
 
@@ -85,6 +104,7 @@ js/audio.js, js/ui.js          procedural sound, control panel
 js/main.js                     bootstrap, loop, input, lightning, capture hooks
 film/                          rendered film and standalone local player
 video/                         the film itself: motion-design page, cue sheet, renderer, soundtrack
+macos/                         native macOS live-wallpaper app (menu bar + Settings)
 wrangler.jsonc, .assetsignore  Cloudflare Worker (static assets) config
 docs/CONTRACT.md               module interfaces and the realism target list
 tools/                         headless test & capture tools (see below)
@@ -102,6 +122,7 @@ node tools/capture.js --url "index.html?seed=3&preset=Downpour" --t 3 --out out/
 node tools/preview-scene.js               # background city alone (sharp / bokeh / fog)
 node tools/preview-optics.js              # synthetic drop optics test sheet
 node tools/preview-shadertoy.js           # render the single-pass shader + 1080p benchmark
+node tools/loop-check.js                  # frame cap + suspend hooks (live loop)
 ```
 
 `capture.js` adds `capture=1` to the URL. In capture mode the simulation, lightning and grain are

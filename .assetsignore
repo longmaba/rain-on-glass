@@ -15,3 +15,5 @@ README.md
 LICENSE
 *.mp4
 .gitattributes
+macos
+.DS_Store

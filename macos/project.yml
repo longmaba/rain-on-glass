@@ -1,0 +1,77 @@
+name: RainOnGlass
+options:
+  bundleIdPrefix: com.longmaba
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    CODE_SIGN_IDENTITY: "-"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  RainOnGlass:
+    type: application
+    platform: macOS
+    productName: Rain on Glass
+    sources:
+      - path: RainOnGlass
+      - path: ../index.html
+        name: index.html
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: web
+      - path: ../css
+        type: folder
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: web
+      - path: ../js
+        type: folder
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: web
+    settings:
+      base:
+        PRODUCT_NAME: Rain on Glass
+        PRODUCT_MODULE_NAME: RainOnGlass
+        PRODUCT_BUNDLE_IDENTIFIER: com.longmaba.RainOnGlass
+        INFOPLIST_FILE: RainOnGlass/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.longmaba.RainOnGlass.debug
+        Release:
+          ENABLE_HARDENED_RUNTIME: YES
+  RainOnGlassTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: RainOnGlassTests
+    dependencies:
+      - target: RainOnGlass
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.longmaba.RainOnGlassTests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Rain on Glass.app/Contents/MacOS/Rain on Glass
+        BUNDLE_LOADER: $(BUILT_PRODUCTS_DIR)/Rain on Glass.app/Contents/MacOS/Rain on Glass
+schemes:
+  RainOnGlass:
+    shared: true
+    build:
+      targets:
+        RainOnGlass: all
+        RainOnGlassTests: [test]
+    test:
+      targets:
+        - RainOnGlassTests
+    run:
+      config: Debug
+    archive:
+      config: Release
