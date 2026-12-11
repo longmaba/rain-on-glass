@@ -90,6 +90,133 @@ function check(c, m, x) { console.log((c ? '  ok   ' : '  FAIL ') + m + (x !== u
   check(await cp.evaluate(() => RAIN.error) === null, 'RAIN.error === null on capture page');
   await cp.close();
 
+  // Background refresh rate: passes 1-3 redraw at bgfps, on lightning, and on every frame at bgfps=0.
+  const bp = await browser.newPage();
+  await bp.setViewport({ width: 1280, height: 720 });
+  bp.on('console', (m) => { if (m.type() === 'error') { errors.push(m.text()); console.log('   [error] ' + m.text()); } });
+  bp.on('pageerror', (e) => { errors.push(e.message); console.log('   PAGEERROR ' + e.message); });
+  await bp.goto(BASE + '?seed=3&warm=2&fps=60&bgfps=20&lightning=0', { waitUntil: 'load' });
+  await bp.waitForFunction(() => window.RAIN && (window.RAIN.ready || window.RAIN.error), { timeout: 120000 });
+
+  const bfps = await bp.evaluate(() => RAIN.stats().backgroundFps);
+  check(bfps === 20, 'stats().backgroundFps === 20', bfps);
+
+  const w1 = await bp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  await sleep(2000);
+  const w2 = await bp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  const fd = w2.f - w1.f, bd = w2.b - w1.b;
+  check(fd >= 90, 'bgfps=20: frame delta over 2 s >= 90', fd);
+  check(bd >= 37 && bd <= 42, 'bgfps=20: backgroundRenders delta over 2 s within [37, 42]', bd);
+
+  // Cadence: at 60 fps, bgfps 20 must refresh every 3rd frame and bgfps 30 every 2nd, steadily.
+  async function cadence(rate) {
+    return bp.evaluate(async (rate) => {
+      RAIN.setBackgroundFps(rate);
+      await new Promise((r) => setTimeout(r, 300));   // settle into the new cadence
+      const frames = [];
+      const orig = RAIN.renderer._backgroundDone;
+      RAIN.renderer._backgroundDone = function (params) {
+        frames.push(RAIN.stats().frame);
+        return orig.call(this, params);
+      };
+      await new Promise((r) => setTimeout(r, 2000));
+      RAIN.renderer._backgroundDone = orig;
+      const gaps = [];
+      for (let i = 1; i < frames.length; i++) gaps.push(frames[i] - frames[i - 1]);
+      const hist = {};
+      for (const g of gaps) hist[g] = (hist[g] || 0) + 1;
+      let mode = 0, modeCount = 0;
+      for (const g in hist) if (hist[g] > modeCount) { mode = +g; modeCount = hist[g]; }
+      return { gaps: gaps.length, mode, share: gaps.length ? modeCount / gaps.length : 0, hist };
+    }, rate);
+  }
+  const c20 = await cadence(20);
+  console.log('   gap histogram at bgfps 20: ' + JSON.stringify(c20.hist));
+  check(c20.gaps >= 20 && c20.mode === 3 && c20.share >= 0.9, 'bgfps=20 cadence: mode gap 3, >= 90% of gaps equal it', { gaps: c20.gaps, mode: c20.mode, share: c20.share });
+  const c30 = await cadence(30);
+  console.log('   gap histogram at bgfps 30: ' + JSON.stringify(c30.hist));
+  check(c30.gaps >= 20 && c30.mode === 2 && c30.share >= 0.9, 'bgfps=30 cadence: mode gap 2, >= 90% of gaps equal it', { gaps: c30.gaps, mode: c30.mode, share: c30.share });
+  await bp.evaluate(() => RAIN.setBackgroundFps(20));
+
+  await bp.evaluate(() => RAIN.flash());
+  const l1 = await bp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  await sleep(500);
+  const l2 = await bp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  const lfd = l2.f - l1.f, lbd = l2.b - l1.b;
+  check(lbd >= 0.8 * lfd, 'flash: backgroundRenders delta >= 0.8 x frame delta over 0.5 s', { frames: lfd, bg: lbd });
+
+  const ret0 = await bp.evaluate(() => RAIN.setBackgroundFps(0));
+  check(ret0 === 0, 'setBackgroundFps(0) returns 0', ret0);
+  const z1 = await bp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  await sleep(1000);
+  const z2 = await bp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  const zfd = z2.f - z1.f, zbd = z2.b - z1.b;
+  check(Math.abs(zbd - zfd) <= 2, 'bgfps=0: backgroundRenders delta within 2 of frame delta over 1 s', { frames: zfd, bg: zbd });
+  check(await bp.evaluate(() => RAIN.error) === null, 'RAIN.error === null on bgfps page');
+  await bp.close();
+
+  // Still image: no u_time in scene.image, so the time-based refresh never fires for it.
+  const ip = await browser.newPage();
+  await ip.setViewport({ width: 1280, height: 720 });
+  ip.on('console', (m) => { if (m.type() === 'error') { errors.push(m.text()); console.log('   [error] ' + m.text()); } });
+  ip.on('pageerror', (e) => { errors.push(e.message); console.log('   PAGEERROR ' + e.message); });
+  await ip.goto(BASE + '?seed=3&warm=2&fps=60&bgfps=20&lightning=0', { waitUntil: 'load' });
+  await ip.waitForFunction(() => window.RAIN && (window.RAIN.ready || window.RAIN.error), { timeout: 120000 });
+  await ip.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 640; c.height = 360;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 640, 360);
+    gr.addColorStop(0, '#1b2a6b'); gr.addColorStop(0.5, '#c2477a'); gr.addColorStop(1, '#f2b950');
+    g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
+    RAIN.renderer.setImage(c);
+  });
+  await sleep(300);
+  const i1 = await ip.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  await sleep(1000);
+  const i2 = await ip.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  const ifd = i2.f - i1.f, ibd = i2.b - i1.b;
+  check(ifd >= 45, 'still image bgfps=20: frame delta over 1 s >= 45', ifd);
+  check(ibd <= 1, 'still image bgfps=20: backgroundRenders delta over 1 s <= 1', ibd);
+
+  await ip.evaluate(() => RAIN.flash());
+  const lf1 = await ip.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  await sleep(500);
+  const lf2 = await ip.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().backgroundRenders }));
+  const ffd = lf2.f - lf1.f, fbd = lf2.b - lf1.b;
+  check(fbd >= 0.8 * ffd, 'still image flash: backgroundRenders delta >= 0.8 x frame delta over 0.5 s', { frames: ffd, bg: fbd });
+
+  await sleep(3000);   // let the flash end
+  const pbd = await ip.evaluate(async () => {
+    const before = RAIN.renderer.stats().backgroundRenders;
+    RAIN.setParams({ bokehSize: 1.2 });
+    await new Promise((r) => setTimeout(r, 300));
+    return RAIN.renderer.stats().backgroundRenders - before;
+  });
+  check(pbd === 1, 'still image: setParams({bokehSize}) raises backgroundRenders by exactly 1 within 300 ms', pbd);
+  check(await ip.evaluate(() => RAIN.error) === null, 'RAIN.error === null on still-image page');
+  await ip.close();
+
+  // Capture mode refreshes the background every render regardless of bgfps (deterministic screenshots).
+  const cb = await browser.newPage();
+  await cb.setViewport({ width: 1280, height: 720 });
+  cb.on('console', (m) => { if (m.type() === 'error') { errors.push(m.text()); console.log('   [error] ' + m.text()); } });
+  cb.on('pageerror', (e) => { errors.push(e.message); console.log('   PAGEERROR ' + e.message); });
+  await cb.goto(BASE + '?capture=1&seed=3&bgfps=5', { waitUntil: 'load' });
+  await cb.waitForFunction(() => window.RAIN && (window.RAIN.ready || window.RAIN.error), { timeout: 120000 });
+  const ca = await cb.evaluate(async () => {
+    const r = [];
+    for (let k = 0; k < 2; k++) {
+      const before = RAIN.renderer.stats().backgroundRenders;
+      await RAIN.advance(0.1);
+      r.push(RAIN.renderer.stats().backgroundRenders - before);
+    }
+    return r;
+  });
+  check(ca[0] === 1 && ca[1] === 1, 'capture bgfps=5: each advance(0.1) raises backgroundRenders by 1', ca);
+  check(await cb.evaluate(() => RAIN.error) === null, 'RAIN.error === null on capture bgfps page');
+  await cb.close();
+
   check(errors.length === 0, 'no console errors', errors);
   await browser.close();
   console.log(failures ? failures + ' failure(s)' : 'all checks passed');

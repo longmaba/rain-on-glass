@@ -9,11 +9,13 @@
  *   preset=<name>    RG.PRESETS key (case/space-insensitive, e.g. preset=Downpour or preset=night-drizzle)
  *   ui=0             start with the UI and the hint hidden ('H' brings them back)
  *   fps=<n>          cap the frame rate at n fps (1..240; default: every display refresh)
+ *   bgfps=<n>        refresh the scene behind the glass (city, bokeh, fog blur) at n fps instead of
+ *                    every frame; default: every frame
  *   <schema key>=v   any RG.PARAM_SCHEMA key, e.g. ?fogAmount=0.4&lightning=0
  *
  * window.RAIN = { ready, error, params, sim, renderer, ui, audio, capture, seed,
  *                 setParams(obj), advance(seconds) -> Promise, stats(), flash(), reset(), setPaused(bool),
- *                 setMaxFps(n), setSuspended(bool) }
+ *                 setMaxFps(n), setSuspended(bool), setBackgroundFps(n) }
  */
 window.RG = window.RG || {};
 
@@ -83,7 +85,8 @@ window.RG = window.RG || {};
   let suspended = false;            // setSuspended(true): the frame loop is stopped, the last frame stays up
 
   // Persistent per-frame objects (no allocation in the loop)
-  const frameInfo = { time: 0, dt: 0, frame: 0, lightning: 0, params: null, drops: null, droplets: null, stamps: null };
+  const frameInfo = { time: 0, dt: 0, frame: 0, lightning: 0, params: null, drops: null, droplets: null, stamps: null,
+    fullBackground: CAPTURE };   // capture mode refreshes the background every render: deterministic screenshots
   // `paused` is an extra the UI understands (keeps its pause button in sync); contract fields first.
   const uiStats = { fps: 0, drops: 0, droplets: 0, sliding: 0, gpuMs: undefined, paused: false };
   const perf = { frames: 0, t0: 0, fps: 0, lowWindows: 0, startedAt: 0, adapted: false, lastUi: 0 };
@@ -106,6 +109,7 @@ window.RG = window.RG || {};
     setPaused: (b) => setPaused(b),
     setMaxFps,
     setSuspended,
+    setBackgroundFps: (n) => (renderer ? renderer.setBackgroundFps(n) : 0),
   };
   window.RAIN = RAIN;
 
@@ -526,6 +530,7 @@ window.RG = window.RG || {};
       suspended,
       maxFps: frameInterval > 0 ? Math.round(1000 / frameInterval) : 0,
       lightning: Math.round(LN.value * 1000) / 1000,
+      backgroundFps: renderer ? renderer.backgroundFps : 0,
       seed: SEED,
       sim: sim ? sim.stats() : null,
       renderer: renderer ? renderer.stats() : null,
@@ -992,6 +997,7 @@ window.RG = window.RG || {};
 
       renderer = new RG.Renderer(canvas, { preserveDrawingBuffer: CAPTURE, params });
       RAIN.renderer = renderer;
+      renderer.setBackgroundFps(parseFloat(qs.get('bgfps')));
       renderer.onContextLost = () => {
         showNotice('The graphics context was lost (GPU reset or driver update). Trying to restore it...');
       };

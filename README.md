@@ -29,7 +29,7 @@ On Windows, the first load spends about 5 s compiling shaders. Chrome caches the
 - The panel has presets (Night drizzle, Downpour, After the storm, Fogged window, Windy squall) and every parameter.
   Double-click a slider label to reset it.
 - URL parameters: `?preset=Downpour`, `?seed=7`, `?ui=0`, `?warm=25` (pre-warm seconds), `?fps=30`
-  (frame-rate cap), and any parameter key, e.g. `?fogAmount=0.5&dropSize=1.3`.
+  (frame-rate cap), `?bgfps=20` (background refresh rate), and any parameter key, e.g. `?fogAmount=0.5&dropSize=1.3`.
 - **Layer view:** `?layerView=1..5` (or the Quality panel) shows a single intermediate layer: 1 the sharp
   city, 2 its bokeh, 3 the mist map, 4 the water drops as a normal map, 5 the raw composite.
 

@@ -6,6 +6,11 @@
  *   r.setImage(source) / r.clearImage()
  *   r.updateFog(dt, stamps, time [, frame])    passes 5-6 only (pre-warm)
  *   r.render(frameInfo)                        passes 1-9
+ *   r.setBackgroundFps(n)                    refresh passes 1-3 (scene/bokeh/fog blur) at n fps instead of
+ *                                            every render; 0 = every render (default). frameInfo.fullBackground
+ *                                            forces a refresh for that frame (capture mode uses it). The
+ *                                            time-based refresh only applies while the scene program in use
+ *                                            reads u_time (a still image never does).
  *   r.resetFog()   r.stats()   r.finish()   r.setParams(params)   r.dispose()
  *   r.whenCompiled() -> Promise     (optional) resolves when all shader programs are linked
  *   r.onContextLost = fn()   r.onContextRestored = fn(errorOrNull)
@@ -34,7 +39,7 @@ window.RG = window.RG || {};
   // Pass-specific uniforms. They are reset to undefined before every pass so a value never leaks into a
   // later pass (programs then fall back to their spec defaults instead).
   const PASS_KEYS = ['u_srcLod', 'u_radius', 'u_srcSize', 'u_srcTexel', 'u_fieldRes', 'u_pxPerUnit',
-    'u_texel', 'u_fogRes', 'u_fieldTexel', 'u_sceneSize', 'u_imageAspect', 'u_imageMode'];
+    'u_texel', 'u_fogRes', 'u_fieldTexel', 'u_sceneSize', 'u_imageAspect', 'u_imageMode', 'u_staticSet'];
 
   const BLOOM_LEVELS = 6;           // W/2 ... W/64
   const IMAGE_MAX_SIDE = 4096;      // larger drops/images are downscaled once on upload
@@ -48,6 +53,7 @@ window.RG = window.RG || {};
     ['field', 'water.field'],
     ['fogUpdate', 'water.fogUpdate'],
     ['stamp', 'water.stamp'],
+    ['statics', 'glass.statics'],
     ['composite', 'glass.composite'],
     ['inner', 'glass.inner'],
     ['bloomPrefilter', 'post.bloomPrefilter'],
@@ -122,8 +128,8 @@ window.RG = window.RG || {};
         src: [['u_src', null]],
         srcBase: [['u_src', null], ['u_base', null]],
         prev: [['u_prev', null]],
-        composite: [['u_field', null], ['u_fogState', null], ['u_sceneSharp', null], ['u_sceneBokeh', null], ['u_sceneFog', null]],
-        inner: [['u_outer', null], ['u_outerBlur', null], ['u_fogState', null], ['u_sceneSharp', null], ['u_sceneFog', null]],
+        composite: [['u_field', null], ['u_fogState', null], ['u_sceneSharp', null], ['u_sceneBokeh', null], ['u_sceneFog', null], ['u_staticA', null], ['u_staticB', null]],
+        inner: [['u_outer', null], ['u_outerBlur', null], ['u_fogState', null], ['u_sceneSharp', null], ['u_sceneFog', null], ['u_staticC', null], ['u_staticD', null]],
         final: [['u_hdr', null], ['u_bloomTex', null]],
         view: [['u_scene', null], ['u_bokeh', null], ['u_fog', null], ['u_field', null], ['u_hdr', null]],
         none: [],
@@ -143,6 +149,24 @@ window.RG = window.RG || {};
       this._scratch = null;
 
       this._dropletVersion = NaN;
+
+      // Background chain (passes 1-3) refresh state: redrawn at backgroundFps, on parameter/lightning
+      // changes, on image/video input changes and whenever invalidated (resize, setImage).
+      this.backgroundFps = 0;          // 0 = refresh on every render
+      this.backgroundRenders = 0;
+      this._bgValid = false;
+      this._bgTime = 0;
+      this._bgLightning = 0;
+      let sigLen = 1;                  // +1 for the bokehSize slot (it feeds u_radius, not a uniform)
+      const sigSchema = RG.PARAM_SCHEMA || [];
+      for (let i = 0; i < sigSchema.length; i++) if (sigSchema[i].uniform) sigLen++;
+      this._bgSig = new Float64Array(sigLen);
+
+      this._staticsValid = false;      // the baked glass patterns match the current target size
+      // Whether the scene program of each mode reads u_time (reflected after linking; true until then,
+      // the conservative answer). A scene that does not read u_time never needs a time-based refresh.
+      this._sceneCityTime = true;
+      this._sceneImageTime = true;
 
       this._initGL();
 
@@ -219,6 +243,13 @@ window.RG = window.RG || {};
       if (this._compiled) return;
       for (const [key] of PROGRAMS) this.p[key].finalize();
       this._compiled = true;
+      const reads = (prog, name) => {
+        const us = prog.uniforms;
+        for (let i = 0; i < us.length; i++) if (us[i].name === name) return true;
+        return false;
+      };
+      this._sceneCityTime = reads(this.p.sceneCity, 'u_time');
+      this._sceneImageTime = reads(this.p.sceneImage, 'u_time');
     }
 
     /**
@@ -288,6 +319,7 @@ window.RG = window.RG || {};
         t.outerDown = [T('outerDown2', half), T('outerDown4', div(4))];
         t.outerBlur = T('outerBlurTex', half);
         t.hdr = T('hdrTex', [W, H]);
+        t.statics = [0, 1, 2, 3].map((i) => T('statics' + i, [W, H], { internalFormat: gl.RGBA8, minFilter: gl.NEAREST, magFilter: gl.NEAREST }));
         t.bloomDown = [];
         t.bloomUp = [];
         for (let i = 0; i < BLOOM_LEVELS; i++) {
@@ -311,6 +343,7 @@ window.RG = window.RG || {};
         R(t.outerDown[0], half); R(t.outerDown[1], div(4));
         R(t.outerBlur, half);
         R(t.hdr, [W, H]);
+        for (let i = 0; i < 4; i++) R(t.statics[i], [W, H]);
         for (let i = 0; i < BLOOM_LEVELS; i++) {
           R(t.bloomDown[i], div(2 << i));
           if (i < BLOOM_LEVELS - 1) R(t.bloomUp[i], div(2 << i));
@@ -318,11 +351,20 @@ window.RG = window.RG || {};
       }
       this.fieldHeightPx = this.t.field.height;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this._staticsValid = false;   // new or resized storage is undefined: bake again before use
+      this._bgValid = false;
     }
 
     // -------------------------------------------------------------------------------------------
     // Public API
     // -------------------------------------------------------------------------------------------
+
+    /** Refresh rate of the background chain (passes 1-3). 0/NaN/negative = every render. Returns the rate. */
+    setBackgroundFps(n) {
+      n = +n;
+      this.backgroundFps = n > 0 ? Math.min(240, Math.max(1, n)) : 0;
+      return this.backgroundFps;
+    }
 
     setParams(params) {
       if (params) this.params = params;
@@ -354,6 +396,7 @@ window.RG = window.RG || {};
       this._detachVideo();
       this._imageSource = source;
       this._imageValid = false;
+      this._bgValid = false;
       if (isVideo(source)) {
         this._video = source;
         this._videoDirty = true;
@@ -380,6 +423,7 @@ window.RG = window.RG || {};
       this._imageSource = null;
       this._imageValid = false;
       this._imageAspect = 1;
+      this._bgValid = false;
     }
 
     get imageMode() { return this._imageValid; }
@@ -425,10 +469,14 @@ window.RG = window.RG || {};
       this.frame = fi.frame !== undefined ? (fi.frame | 0) : ((this.frame + 1) | 0);
       this._frameUniforms(fi.time, fi.dt, this.frame, fi.lightning, params);
       this._updateVideo();
+      if (!this._staticsValid) this._bakeStatics();
 
-      this._passScene();                         // 1
-      this._passBokeh(params);                   // 2
-      this._passFogBlur();                       // 3
+      if (this._backgroundDue(fi, params)) {
+        this._passScene();                       // 1
+        this._passBokeh(params);                 // 2
+        this._passFogBlur();                     // 3
+        this._backgroundDone(params);
+      }
       this._passField(fi.droplets, fi.drops);    // 4
       this._passFog(fi.stamps);                  // 5 + 6
       this._passComposite();                     // 7
@@ -456,8 +504,10 @@ window.RG = window.RG || {};
         fieldHeightPx: this.fieldHeightPx,
         imageMode: this._imageValid,
         contextLost: this.lost,
+        backgroundFps: this.backgroundFps,
+        backgroundRenders: this.backgroundRenders,
         targets: t ? {
-          scene: sz(t.scene), sceneLevels: t.scene.levels, bokeh: sz(t.bokeh),
+          scene: sz(t.scene), sceneLevels: t.scene.levels, bokeh: sz(t.bokeh), statics: sz(t.statics[0]),
           fogDown: t.fogDown.map(sz), fogUp8: sz(t.fogUp8), fogBlur: sz(t.fogBlur),
           field: sz(t.field), fog: sz(t.fogA), outer: sz(t.outer), outerBlur: sz(t.outerBlur), hdr: sz(t.hdr),
           bloomDown: t.bloomDown.map(sz), bloomUp: t.bloomUp.map(sz),
@@ -474,7 +524,7 @@ window.RG = window.RG || {};
       const gl = this.gl;
       if (this.t) {
         const t = this.t;
-        const all = [t.scene, t.bokeh, ...t.fogDown, t.fogUp8, t.fogBlur, t.field, t.fogA, t.fogB, t.outer, ...t.outerDown, t.outerBlur, t.hdr, ...t.bloomDown, ...t.bloomUp];
+        const all = [t.scene, t.bokeh, ...t.fogDown, t.fogUp8, t.fogBlur, t.field, t.fogA, t.fogB, t.outer, ...t.outerDown, t.outerBlur, t.hdr, ...t.statics, ...t.bloomDown, ...t.bloomUp];
         for (const x of all) x.dispose();
         this.t = null;
       }
@@ -506,6 +556,64 @@ window.RG = window.RG || {};
         if (v === undefined) v = s.def;
         u[s.uniform] = s.map ? s.map(v) : v;
       }
+    }
+
+    /**
+     * True when passes 1-3 (scene, bokeh, fog blur — a pure function of sim time, lightning, the params
+     * and the image) must be redrawn for this frame. Cheap checks first; allocation-free.
+     */
+    _backgroundDue(fi, params) {
+      if (!this._bgValid) return true;
+      if (fi.fullBackground) return true;
+      if (!(this.backgroundFps > 0)) return true;
+      const u = this.u;
+      if (u.u_lightning !== this._bgLightning) return true;   // a flash is tracked frame by frame
+      // the clock only matters when the scene program in use actually samples it (scene.image does not)
+      const timeAware = this._imageValid ? this._sceneImageTime : this._sceneCityTime;
+      // The quarter-frame slack keeps the cadence regular when the interval is a whole number of
+      // frames, where frame-time jitter would otherwise alternate between n and n+1 frames.
+      if (timeAware && (u.u_time < this._bgTime || u.u_time - this._bgTime >= 1 / this.backgroundFps - 0.25 * u.u_dt - 1e-6)) return true;
+      const schema = RG.PARAM_SCHEMA;
+      const sig = this._bgSig;
+      let i = 0;
+      for (let k = 0; k < schema.length; k++) {
+        const sk = schema[k];
+        if (!sk.uniform) continue;
+        if (+u[sk.uniform] !== sig[i]) return true;
+        i++;
+      }
+      if (finiteOr(params.bokehSize, 1) !== sig[i]) return true;
+      return false;
+    }
+
+    /** Snapshots the inputs passes 1-3 just rendered with, so _backgroundDue can diff against them. */
+    _backgroundDone(params) {
+      const u = this.u;
+      this._bgValid = true;
+      this._bgTime = u.u_time;
+      this._bgLightning = u.u_lightning;
+      const schema = RG.PARAM_SCHEMA;
+      const sig = this._bgSig;
+      let i = 0;
+      for (let k = 0; k < schema.length; k++) {
+        const sk = schema[k];
+        if (!sk.uniform) continue;
+        sig[i] = +u[sk.uniform];   // unary plus: bools compare as 0/1, arrays as NaN (the safe side)
+        i++;
+      }
+      sig[i] = finiteOr(params.bokehSize, 1);
+      this.backgroundRenders++;
+    }
+
+    /** Bakes the time-invariant glass noise patterns (glass.statics) into the four full-res RGBA8 targets. */
+    _bakeStatics() {
+      const t = this.t;
+      for (let i = 0; i < 4; i++) {
+        this._target(t.statics[i]);
+        this.u.u_staticSet = i;
+        this._fullscreen(this.p.statics, this.b.none);
+      }
+      this._staticsValid = true;
     }
 
     /** Binds a target (null = default framebuffer), sets viewport + u_res and clears pass uniforms. */
@@ -661,6 +769,8 @@ window.RG = window.RG || {};
       c[2][1] = t.scene;
       c[3][1] = t.bokeh;
       c[4][1] = t.fogBlur;
+      c[5][1] = t.statics[0];
+      c[6][1] = t.statics[1];
       this._fullscreen(this.p.composite, c);
     }
 
@@ -690,6 +800,8 @@ window.RG = window.RG || {};
       c[2][1] = this.fogCur;
       c[3][1] = t.scene;
       c[4][1] = t.fogBlur;
+      c[5][1] = t.statics[2];
+      c[6][1] = t.statics[3];
       this._fullscreen(this.p.inner, c);
     }
 
@@ -798,6 +910,7 @@ window.RG = window.RG || {};
       this._imageH = th;
       this._imageAspect = w / h;
       this._imageValid = true;
+      this._bgValid = false;
       return true;
     }
 
@@ -826,6 +939,7 @@ window.RG = window.RG || {};
         gl.generateMipmap(gl.TEXTURE_2D);
         this._imageAspect = w / h;
         this._imageValid = true;
+        this._bgValid = false;
       } catch (e) {
         console.warn(TAG + ' video frame upload failed: ' + (e && e.message));
       }

@@ -95,6 +95,73 @@ vec3 roomVeil(vec2 uv, float aspect, vec3 roomAmb, float roomGain) {
 }
 `;
 
+  // Time-invariant procedural patterns of the two glass shaders. The renderer bakes them into four
+  // RGBA8 textures once per resize (glass.statics below) and the shaders texelFetch them at their own
+  // gl_FragCoord instead of recomputing every term per pixel per frame. Every expression is exactly
+  // the one the shaders used before the bake. Channels stored in RGBA8: ds (glassStatic0.g) is the raw
+  // noise difference encoded into 0..1 (decode: x * 2 - 1); everything else is already in 0..1.
+  const STATICS = `
+// composite: (s1, ds, low, ring) - film streak noise + its x-derivative (encoded), large-scale mist
+// patchiness, dried water-spot rings.
+vec4 glassStatic0(vec2 pSim, float pxSim) {
+  vec2 sp1 = vec2(pSim.x * 90.0, pSim.y * 3.0 + 3.0);
+  float s1 = vnoise(sp1);
+  float ds = (vnoise(sp1 + vec2(0.25, 0.0)) - vnoise(sp1 - vec2(0.25, 0.0))) * 0.5 + 0.5;   // raw difference, encoded to 0..1
+  float low = fbm(pSim * 2.7 + 7.3, 3);
+  // dried water-spot rings (rain residue on the outer face, under the drops), ~3-9 px: only read where a
+  // bright disc lights them from behind (centres in [0.2, 0.8] of a cell, reach <= 0.45 + 1.5 px < 0.55
+  // cell: only the 2x2 nearest cells matter)
+  vec2 sc = pSim * 45.0;
+  vec2 sc0 = floor(sc - 0.5);
+  float ringW = 1.5 * pxSim * 45.0;                                      // 1.5 px line width in cell units
+  float ring = 0.0;
+  for (int j = 0; j <= 1; j++) {
+    for (int i = 0; i <= 1; i++) {
+      vec2 c = sc0 + vec2(float(i), float(j));
+      vec3 hr = hash32(c + 19.1);                                        // 30% of cells hold a spot
+      float e = abs(length(sc - (c + 0.2 + 0.6 * hr.xy)) - (0.15 + 0.3 * fract(hr.z * 7.13)));
+      ring = max(ring, step(0.7, hr.z) * (1.0 - smoothstep(0.0, ringW, e)));   // branch-free
+    }
+  }
+  return vec4(s1, ds, low, ring);
+}
+
+// composite: (m1, m2, nuc, sp) - micro-droplet cluster noise, per-pixel hash, re-misting specks,
+// static glinting micro-droplets.
+vec4 glassStatic1(vec2 fragPx) {
+  float m1 = vnoise(fragPx * 0.55 + 11.0);                     // ~2 px clusters
+  float m2 = hash12(floor(fragPx) + 0.37);                     // per pixel
+  float nuc = vnoise(fragPx * 0.31 + 5.0) * 0.6 + m2 * 0.4;    // re-misting nucleates in specks
+  float sp = smoothstep(0.95, 1.0, hash12(floor(fragPx) + 3.1)) * m1;
+  return vec4(m1, m2, nuc, sp);
+}
+
+// inner: (m1, m2, nuc, low) - condensation droplet clusters, per-pixel hash, fog-over specks,
+// large-scale patchiness.
+vec4 glassStatic2(vec2 pSim, vec2 fragPx) {
+  float m1 = vnoise(fragPx * 0.55 + 23.0);                     // ~2 px clusters of condensation droplets
+  float m2 = hash12(floor(fragPx) + 5.21);                     // per pixel
+  float nuc = vnoise(fragPx * 0.27 + 2.0) * 0.6 + m2 * 0.4;    // it fogs over in specks
+  float low = fbm(pSim * 1.9 + 31.7, 3);
+  return vec4(m1, m2, nuc, low);
+}
+
+// inner: (smudge, streak, speck, sp) - glass dirt and static light-catching condensation droplets.
+vec4 glassStatic3(vec2 pSim, vec2 fragPx) {
+  float smudge = smoothstep(0.52, 0.82, fbm(pSim * 2.1 + 3.7, 4));
+  float streak = vnoise(vec2(pSim.x * 70.0, pSim.y * 2.5 + 11.0));
+  streak *= streak;
+  streak *= streak;
+  streak *= smoothstep(0.35, 0.75, vnoise(pSim * vec2(3.0, 1.2) + 1.7));
+  vec3 hs = hash32(floor(fragPx * 0.25) + 7.7);
+  float sd = length(fract(fragPx * 0.25) - (0.3 + 0.4 * hs.yz)) * 4.0;   // px from the speck centre
+  float speck = step(0.993, hs.x) * (1.0 - smoothstep(0.35, 1.3, sd));
+  float m1 = vnoise(fragPx * 0.55 + 23.0);                               // inner m1 (same as glassStatic2)
+  float sp = smoothstep(0.96, 1.0, hash12(floor(fragPx) + 9.3)) * m1;
+  return vec4(smudge, streak, speck, sp);
+}
+`;
+
   const compositeFrag = C.header + C.lib + `
 in vec2 v_uv;
 uniform sampler2D u_field;       // R = F, GB = grad F (per sim unit), A = sum k*r*FIELD_R_SCALE
@@ -102,6 +169,8 @@ uniform sampler2D u_fogState;    // outer face: R = clear, G = wet film, B = pus
 uniform sampler2D u_sceneSharp;  // in-focus scene (mipmapped, MIRRORED_REPEAT)
 uniform sampler2D u_sceneBokeh;  // defocused background
 uniform sampler2D u_sceneFog;    // very soft blur
+uniform sampler2D u_staticA;     // baked time-invariant patterns (glass.statics set 0): s1, ds, low, ring
+uniform sampler2D u_staticB;     // baked (set 1): m1, m2, nuc, sp
 uniform vec2 u_fieldTexel;       // provided by the renderer; unused (field is sampled at v_uv, LINEAR)
 uniform vec2 u_sceneSize;        // px of sceneTex level 0
 uniform vec2 u_res;              // this target's size in px
@@ -149,7 +218,6 @@ void main() {
   float aspect = max(u_aspect, 1e-3);
   vec2 res = max(u_res, vec2(1.0));
   vec2 pSim = vec2(uv.x * aspect, uv.y);
-  vec2 fragPx = gl_FragCoord.xy;
   float pxSim = 1.0 / res.y;                                   // sim units per output pixel
   float roomGain = 4.0 * max(u_roomReflection, 0.0);           // default 0.25 -> 1
   // a nearby flash lights the room, and with it the mist veil, drop rims and dirt (pairs with scene SC4)
@@ -242,9 +310,19 @@ void main() {
   float wgx = texture(u_fogState, uv + vec2(fTex.x, 0.0)).g;
   float wgy = texture(u_fogState, uv + vec2(0.0, fTex.y)).g;
   vec2 gradWet = (vec2(wgx, wgy) - fs.g) / (fTex * vec2(aspect, 1.0));   // per sim unit
-  vec2 sp1 = vec2(pSim.x * 90.0, pSim.y * 3.0 + 3.0);
-  float s1 = vnoise(sp1);
-  float ds1 = (vnoise(sp1 + vec2(0.25, 0.0)) - vnoise(sp1 - vec2(0.25, 0.0))) * 180.0;   // ds/dx per sim unit
+  // Time-invariant noise patterns, baked into textures once per resize (glass.statics); this pass
+  // renders at the same resolution, so the texel at this pixel's own coordinate is the value the
+  // procedural expressions would have produced here.
+  vec4 stA = texelFetch(u_staticA, ivec2(gl_FragCoord.xy), 0);
+  vec4 stB = texelFetch(u_staticB, ivec2(gl_FragCoord.xy), 0);
+  float s1 = stA.r;
+  float ds1 = (stA.g * 2.0 - 1.0) * 180.0;   // ds/dx per sim unit
+  float low = stA.b;
+  float ring = stA.a;
+  float m1 = stB.r;
+  float m2 = stB.g;
+  float nuc = stB.b;
+  float sp = stB.a;
   vec2 gradT = gradWet * (0.6 + 0.8 * s1) + vec2(wet * 0.5 * ds1, 0.0);
   vec2 wetOff = -gradT * (3.5e-5 * u_refraction);
   float wl = length(wetOff);
@@ -256,12 +334,8 @@ void main() {
 
   // ---- outer mist: rain-spray micro-droplets that sliding drops sweep (the trails) ----------------------
   float fogOut = u_fogAmount * max(u_outerMist, 0.0);
-  float low = fbm(pSim * 2.7 + 7.3, 3);
-  float m1 = vnoise(fragPx * 0.55 + 11.0);                     // ~2 px clusters
-  float m2 = hash12(floor(fragPx) + 0.37);                     // per pixel
   float micro = (m1 - 0.5) * 0.45 + (m2 - 0.5) * 0.2;
   float cpart = clear * (1.0 - clear) * 4.0;                   // 1 where the trail is half re-misted
-  float nuc = vnoise(fragPx * 0.31 + 5.0) * 0.6 + m2 * 0.4;    // re-misting nucleates in specks
   float clearEff = clamp(clear + (nuc - 0.5) * 0.7 * cpart, 0.0, 1.0);
   float dens = fogOut * (1.0 - clearEff) * (0.7 + 0.6 * low) * (1.0 + micro);
   dens += fogOut * 0.12 * cpart;                               // denser where half re-misted
@@ -292,23 +366,8 @@ void main() {
   float rim = ridge * (1.0 - clear) * fogOut;
   col += (veil * 0.6 + fogScat * (0.15 * u_fogBrightness)) * rim;
   col = mix(col, vec3(luma(col)), 0.12 * d1);                  // multiple scattering mixes colours
-  float sp = smoothstep(0.95, 1.0, hash12(floor(fragPx) + 3.1)) * m1;
   col += fogS * (sp * 0.35 * u_fogBrightness * d1);             // micro-droplets catching light (static)
-  // dried water-spot rings (rain residue on the outer face, under the drops), ~3-9 px: only read where a
-  // bright disc lights them from behind (centres in [0.2, 0.8] of a cell, reach <= 0.45 + 1.5 px < 0.55
-  // cell: only the 2x2 nearest cells matter)
-  vec2 sc = pSim * 45.0;
-  vec2 sc0 = floor(sc - 0.5);
-  float ringW = 1.5 * pxSim * 45.0;                                      // 1.5 px line width in cell units
-  float ring = 0.0;
-  for (int j = 0; j <= 1; j++) {
-    for (int i = 0; i <= 1; i++) {
-      vec2 c = sc0 + vec2(float(i), float(j));
-      vec3 hr = hash32(c + 19.1);                                        // 30% of cells hold a spot
-      float e = abs(length(sc - (c + 0.2 + 0.6 * hr.xy)) - (0.15 + 0.3 * fract(hr.z * 7.13)));
-      ring = max(ring, step(0.7, hr.z) * (1.0 - smoothstep(0.0, ringW, e)));   // branch-free
-    }
-  }
+  // dried water-spot rings (rain residue on the outer face, under the drops), baked into stA.a
   col += u_dirt * 0.6 * ring * (bok * 0.35 + fogS * 0.1);
 
   // ---- drops ---------------------------------------------------------------------------------------
@@ -418,6 +477,8 @@ uniform sampler2D u_outerBlur;   // the same, blurred (half res): what the conde
 uniform sampler2D u_fogState;    // A = inner condensation cleared by the finger (water.fogUpdate / stamp)
 uniform sampler2D u_sceneSharp;  // in-focus scene (mipmapped): the wide scattering lobe
 uniform sampler2D u_sceneFog;    // very soft blur of the scene
+uniform sampler2D u_staticC;     // baked time-invariant patterns (glass.statics set 2): m1, m2, nuc, low
+uniform sampler2D u_staticD;     // baked (set 3): smudge, streak, speck, sp
 uniform vec2 u_res;
 uniform float u_aspect;
 uniform float u_lightning;
@@ -455,7 +516,6 @@ void main() {
   vec2 uv = v_uv;
   float aspect = max(u_aspect, 1e-3);
   vec2 pSim = vec2(uv.x * aspect, uv.y);
-  vec2 fragPx = gl_FragCoord.xy;
   float roomGain = 4.0 * max(u_roomReflection, 0.0);
   vec3 roomAmb = vec3(0.012, 0.011, 0.010) * (1.0 + 5.0 * u_lightning);
   vec3 V = normalize(vec3((uv - 0.5) * vec2(aspect, 1.0) * (2.0 * u_camTan), 1.0));
@@ -468,13 +528,21 @@ void main() {
 
   // ---- condensation -------------------------------------------------------------------------------
   float clearIn = innerClearAt(uv);
-  float m1 = vnoise(fragPx * 0.55 + 23.0);                     // ~2 px clusters of condensation droplets
-  float m2 = hash12(floor(fragPx) + 5.21);                     // per pixel
+  // Time-invariant noise patterns, baked into textures once per resize (glass.statics); same resolution,
+  // so the texel at this pixel's own coordinate is the value the procedural expressions produced here.
+  vec4 stC = texelFetch(u_staticC, ivec2(gl_FragCoord.xy), 0);
+  vec4 stD = texelFetch(u_staticD, ivec2(gl_FragCoord.xy), 0);
+  float m1 = stC.r;                                            // ~2 px clusters of condensation droplets
+  float m2 = stC.g;                                            // per pixel
+  float nuc = stC.b;                                           // it fogs over in specks
+  float low = stC.a;                                           // large-scale patchiness
+  float smudge = stD.r;
+  float streak = stD.g;
+  float speck = stD.b;
+  float sp = stD.a;
   float cpart = clearIn * (1.0 - clearIn) * 4.0;               // 1 where a wipe is half fogged over again
-  float nuc = vnoise(fragPx * 0.27 + 2.0) * 0.6 + m2 * 0.4;    // it fogs over in specks
   float clearEff = clamp(clearIn + (nuc - 0.5) * 0.7 * cpart, 0.0, 1.0);
   // patchy (breath, cold spots), heavier near the cold frame and low on the pane
-  float low = fbm(pSim * 1.9 + 31.7, 3);
   float edgeD = min(min(uv.x, 1.0 - uv.x) * aspect, min(uv.y, 1.0 - uv.y));
   float pane = mix(1.3, 1.0, smoothstep(0.0, 0.2, edgeD)) * mix(1.15, 0.85, uv.y);
   float micro = (m1 - 0.5) * 0.3 + (m2 - 0.5) * 0.15;
@@ -498,18 +566,9 @@ void main() {
   col = col * tauIn + scat * ((1.0 - tauIn) * u_fogBrightness);
   col += veil * (u_innerVeil * dIn1);                          // lit by the room: fogged glass reads lighter
   col = mix(col, vec3(luma(col)), 0.1 * dIn1);                 // multiple scattering mixes colours
-  float sp = smoothstep(0.96, 1.0, hash12(floor(fragPx) + 9.3)) * m1;
   col += (fogS * 0.3 + veil) * (sp * dIn1);                    // condensation droplets catching light
 
-  // ---- glass dirt ----------------------------------------------------------------------------------
-  float smudge = smoothstep(0.52, 0.82, fbm(pSim * 2.1 + 3.7, 4));
-  float streak = vnoise(vec2(pSim.x * 70.0, pSim.y * 2.5 + 11.0));
-  streak *= streak;
-  streak *= streak;
-  streak *= smoothstep(0.35, 0.75, vnoise(pSim * vec2(3.0, 1.2) + 1.7));
-  vec3 hs = hash32(floor(fragPx * 0.25) + 7.7);
-  float sd = length(fract(fragPx * 0.25) - (0.3 + 0.4 * hs.yz)) * 4.0;   // px from the speck centre
-  float speck = step(0.993, hs.x) * (1.0 - smoothstep(0.35, 1.3, sd));
+  // ---- glass dirt (patterns baked into stD) ---------------------------------------------------------
   float dirtAmt = u_dirt * (0.55 * smudge + 0.6 * streak);
   col *= 1.0 - 0.08 * dirtAmt;
   // dirt film: haze lit by what's behind it, and from the room side by the lamp (that part crosses the drops
@@ -537,6 +596,31 @@ void main() {
 }
 `;
 
+
+  // Bake pass: writes one of the four time-invariant pattern vec4s (selected by u_staticSet) into a
+  // full-resolution RGBA8 target. Inputs derived exactly like the two glass shaders derive them.
+  const staticsFrag = C.header + C.lib + `
+in vec2 v_uv;
+uniform vec2 u_res;
+uniform float u_aspect;
+uniform int u_staticSet;     // 0: composite s1/ds/low/ring, 1: composite m1/m2/nuc/sp, 2/3: inner sets
+layout(location = 0) out vec4 o_color;
+` + STATICS + `
+void main() {
+  vec2 uv = v_uv;
+  float aspect = max(u_aspect, 1e-3);
+  vec2 pSim = vec2(uv.x * aspect, uv.y);
+  vec2 fragPx = gl_FragCoord.xy;
+  float pxSim = 1.0 / max(u_res, vec2(1.0)).y;
+  vec4 o;
+  if (u_staticSet == 0) o = glassStatic0(pSim, pxSim);
+  else if (u_staticSet == 1) o = glassStatic1(fragPx);
+  else if (u_staticSet == 2) o = glassStatic2(pSim, fragPx);
+  else o = glassStatic3(pSim, fragPx);
+  o_color = o;
+}
+`;
+
   RG.shaders.glass = {
     composite: {
       frag: compositeFrag,
@@ -553,6 +637,12 @@ void main() {
         u_skyDeck: 0.05,              // vs scene.js skyGlow: 0.093 at the horizon, ~0.02 at the frame top
         u_nearGround: 0.012,
         u_outerMist: 0.45,
+      },
+    },
+    statics: {
+      frag: staticsFrag,
+      defaults: {
+        u_staticSet: 0,
       },
     },
     inner: {

@@ -125,17 +125,26 @@ otherwise show an error), LINEAR filtering, CLAMP_TO_EDGE unless noted.
 
 | # | Pass | Program | Target (size) | Inputs (sampler names) | Pass uniforms | GL state |
 |---|------|---------|---------------|------------------------|---------------|----------|
-| 1 | Scene | `scene.city` or `scene.image` | `sceneTex` (W/2×H/2), **MIRRORED_REPEAT, LINEAR_MIPMAP_LINEAR, mipmaps regenerated each frame** | image mode: `u_image` (sRGB-encoded RGBA8 texture, LINEAR, mipmapped) | `u_imageAspect` (img w/h) | no blend |
+| 1 | Scene | `scene.city` or `scene.image` | `sceneTex` (W/2×H/2), **MIRRORED_REPEAT, LINEAR_MIPMAP_LINEAR, mipmaps regenerated on every refresh** | image mode: `u_image` (sRGB-encoded RGBA8 texture, LINEAR, mipmapped) | `u_imageAspect` (img w/h) | no blend |
 | 2 | Bokeh | `blur.bokeh` | `bokehTex` (W/2×H/2), MIRRORED_REPEAT | `u_src` = sceneTex | `u_srcLod` (float, mip level to gather from, = 1.0), `u_radius` (float, disc radius in **uv-y units** = `0.032 * params.bokehSize`), `u_srcSize` (vec2 px of sceneTex level 0) | no blend |
 | 3 | Fog blur | `blur.down` ×3 then `blur.up` ×2 | down: W/4, W/8, W/16; up: W/8, then `fogBlurTex` (W/4×H/4) | `u_src` | `u_srcTexel` (vec2, 1/src size px) | no blend |
+| — | Glass statics bake | `glass.statics` ×4 (`u_staticSet` 0..3) | 4 × RGBA8 NEAREST at W×H | none | `u_staticSet` (int) | no blend; once per resize, before the first frame that needs them |
 | 4 | Water field | `water.field` | `fieldTex` (W·waterResolution × H·…), cleared to (0,0,0,0) each frame | none | `u_fieldRes` (vec2 px), `u_pxPerUnit` (float, field px per sim unit = fieldHeightPx) | **blend ONE, ONE, FUNC_ADD**; droplets drawn, then drops |
 | 5 | Fog update | `water.fogUpdate` | ping-pong `fogA/fogB` (W/2×H/2) | `u_prev` | `u_texel` (1/size) | no blend |
 | 6 | Fog stamps | `water.stamp` | same fog target as pass 5 just wrote | none | `u_fogRes` (vec2 px) | **blend equation MAX** (`gl.blendEquation(gl.MAX)`, func irrelevant) |
-| 7 | Composite (outer face) | `glass.composite` | `outerTex` (W×H); alpha = wet cover | `u_field`, `u_fogState`, `u_sceneSharp` (=sceneTex, mipmapped), `u_sceneBokeh`, `u_sceneFog` (=fogBlurTex) | `u_fieldTexel` (1/field size), `u_sceneSize` (vec2 px of sceneTex lvl0) | no blend |
+| 7 | Composite (outer face) | `glass.composite` | `outerTex` (W×H); alpha = wet cover | `u_field`, `u_fogState`, `u_sceneSharp` (=sceneTex, mipmapped), `u_sceneBokeh`, `u_sceneFog` (=fogBlurTex), `u_staticA`/`u_staticB` (baked patterns) | `u_fieldTexel` (1/field size), `u_sceneSize` (vec2 px of sceneTex lvl0) | no blend |
 | 7b | Outer blur | `blur.down` ×2 then `blur.up` | down: W/2, W/4; up: `outerBlurTex` (W/2×H/2) | `u_src` (+ `u_base` for up) | `u_srcTexel` | no blend |
-| 7c | Inner face | `glass.inner` | `hdrTex` (W×H) | `u_outer` (=outerTex), `u_outerBlur`, `u_fogState`, `u_sceneSharp`, `u_sceneFog` | none | no blend |
+| 7c | Inner face | `glass.inner` | `hdrTex` (W×H) | `u_outer` (=outerTex), `u_outerBlur`, `u_fogState`, `u_sceneSharp`, `u_sceneFog`, `u_staticC`/`u_staticD` (baked patterns) | none | no blend |
 | 8 | Bloom | `post.bloomPrefilter` → `post.bloomDown`×N → `post.bloomUp`×N | W/2 … W/64 chain | `u_src` (+ `u_base` for up: the next-larger level to add onto) | `u_srcTexel` | no blend |
 | 9 | Final | `post.final` | default framebuffer (W×H) | `u_hdr`, `u_bloomTex` | none | no blend |
+
+Passes 1–3 are a pure function of sim time, lightning, the params and the image, so they only re-run at
+the background refresh rate (`renderer.setBackgroundFps(n)`, 0 = every frame), and always on the frame
+lightning changes, on any parameter or image input change, and after a resize. `frameInfo.fullBackground`
+forces a refresh (capture mode sets it, so deterministic screenshots are unaffected). The time-based rule
+only applies when the scene program in use reads `u_time` (a still image never needs a timed redraw),
+and it carries a quarter-frame slack so the cadence stays regular when the interval is a whole number
+of frames.
 
 **Fog state texture** (passes 5–7c): `R = clear` of the outer mist (0 = fully misted, 1 = fully
 clear), `G = wet` (water film from a recent trail, 0..1, decays), `B = edge` (optional, owner's
@@ -204,11 +213,12 @@ Procedural WebAudio only (no files). Starts only after a user gesture.
 ### main.js: window.RAIN (capture/test hooks)
 URL params: `seed` (int), `warm` (pre-warm seconds, default 25), `capture=1` (deterministic: fixed
 dt 1/60, no autoplay, `preserveDrawingBuffer`), `preset=<name>`, `ui=0`, `fps=<n>` (frame-rate cap),
-and any schema key, e.g. `?fogAmount=0.4`.
+`bgfps=<n>` (background refresh rate; default: every frame), and any schema key, e.g. `?fogAmount=0.4`.
 ```js
 window.RAIN = { ready: false, error: null, params, sim, renderer,
   setParams(obj), advance(seconds) /* → Promise, renders frames at 1/60 */, stats(),
-  setMaxFps(n) /* 0/NaN/negative removes the cap */, setSuspended(bool) /* parks the loop, last frame stays */ };
+  setMaxFps(n) /* 0/NaN/negative removes the cap */, setSuspended(bool) /* parks the loop, last frame stays */,
+  setBackgroundFps(n) /* passes 1-3 redraw at n fps; 0 = every frame */ };
 ```
 `main.js` also: rAF loop, resize handling, pointer drag (wipe the glass), drag-and-drop image/video,
 lightning scheduler (random double-flash flicker → `u_lightning`, thunder via audio), the `H` key
