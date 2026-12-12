@@ -146,6 +146,11 @@ only applies when the scene program in use reads `u_time` (a still image never n
 and it carries a quarter-frame slack so the cadence stays regular when the interval is a whole number
 of frames.
 
+Pass 8 (bloom) is redrawn on every render that redraws passes 1–3 and otherwise on every nth render
+(`renderer.setBloomInterval(n)`, 1 = every render, the default); the renders in between reuse `bloomUp[0]`,
+so the bloom trails highlights that move with the rain by up to n − 1 frames and never lags the background,
+lightning or a parameter change. With the background on every render the interval has no effect.
+
 **Fog state texture** (passes 5–7c): `R = clear` of the outer mist (0 = fully misted, 1 = fully
 clear), `G = wet` (water film from a recent trail, 0..1, decays), `B = edge` (optional, owner's
 choice), `A = clear` of the inner condensation. Drop trails write R/G/B only; finger wipes write A
@@ -213,12 +218,14 @@ Procedural WebAudio only (no files). Starts only after a user gesture.
 ### main.js: window.RAIN (capture/test hooks)
 URL params: `seed` (int), `warm` (pre-warm seconds, default 25), `capture=1` (deterministic: fixed
 dt 1/60, no autoplay, `preserveDrawingBuffer`), `preset=<name>`, `ui=0`, `fps=<n>` (frame-rate cap),
-`bgfps=<n>` (background refresh rate; default: every frame), and any schema key, e.g. `?fogAmount=0.4`.
+`bgfps=<n>` (background refresh rate; default: every frame), `bloomevery=<n>` (bloom interval;
+default: every frame), and any schema key, e.g. `?fogAmount=0.4`.
 ```js
 window.RAIN = { ready: false, error: null, params, sim, renderer,
   setParams(obj), advance(seconds) /* → Promise, renders frames at 1/60 */, stats(),
   setMaxFps(n) /* 0/NaN/negative removes the cap */, setSuspended(bool) /* parks the loop, last frame stays */,
-  setBackgroundFps(n) /* passes 1-3 redraw at n fps; 0 = every frame */ };
+  setBackgroundFps(n) /* passes 1-3 redraw at n fps; 0 = every frame */,
+  setBloomInterval(n) /* pass 8 redrawn with the background, otherwise every nth render; 1 = every frame */ };
 ```
 `main.js` also: rAF loop, resize handling, pointer drag (wipe the glass), drag-and-drop image/video,
 lightning scheduler (random double-flash flicker → `u_lightning`, thunder via audio), the `H` key

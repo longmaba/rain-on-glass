@@ -44,6 +44,10 @@ struct QualityTests {
         #expect(Quality.medium.backgroundDivisor == 3)
         #expect(Quality.high.backgroundDivisor == 2)
         #expect(Quality.ultra.backgroundDivisor == 1)
+        #expect(Quality.low.bloomInterval == 2)
+        #expect(Quality.medium.bloomInterval == 2)
+        #expect(Quality.high.bloomInterval == 2)
+        #expect(Quality.ultra.bloomInterval == 1)
         for quality in Quality.allCases {
             #expect(quality.waterResolution == 1.0)
         }

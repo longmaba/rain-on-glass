@@ -22,6 +22,42 @@ function check(c, m, x) { console.log((c ? '  ok   ' : '  FAIL ') + m + (x !== u
   const mf = await page.evaluate(() => RAIN.stats().maxFps);
   check(mf === 30, 'stats().maxFps === 30', mf);
 
+  const bi1 = await page.evaluate(() => RAIN.stats().bloomInterval);
+  check(bi1 === 1, 'stats().bloomInterval === 1 (default)', bi1);
+  const fb1 = await page.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().bloomRenders }));
+  await sleep(500);
+  const fb2 = await page.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().bloomRenders }));
+  check(fb2.b - fb1.b === fb2.f - fb1.f && fb2.f - fb1.f > 0, 'default: bloom drawn on every frame', { frames: fb2.f - fb1.f, bloom: fb2.b - fb1.b });
+
+  // ui.update is not pushed while the panel is hidden (H toggles it).
+  await page.evaluate(() => {
+    const orig = RAIN.ui.update.bind(RAIN.ui);
+    window.__uiUpdateCalls = 0;
+    window.__uiUpdateOrig = orig;
+    RAIN.ui.update = (...args) => { window.__uiUpdateCalls++; return orig(...args); };
+  });
+  await sleep(1000);
+  const visCalls = await page.evaluate(() => window.__uiUpdateCalls);
+  check(visCalls >= 2, 'panel visible: ui.update called >= 2 times in 1 s', visCalls);
+  await page.keyboard.press('h');
+  await sleep(300);
+  const hiddenState = await page.evaluate(() => {
+    window.__uiUpdateCalls = 0;
+    const root = document.querySelector('#ui-root .rg-panel, #ui-root > *');
+    return { cls: root ? root.className : null, display: root ? getComputedStyle(root).display : null };
+  });
+  await sleep(1000);
+  const hidCalls = await page.evaluate(() => window.__uiUpdateCalls);
+  console.log('   panel root after H: ' + JSON.stringify(hiddenState));
+  check(hidCalls === 0, 'panel hidden with H: ui.update not called for 1 s', hidCalls);
+  await page.keyboard.press('h');
+  await sleep(300);
+  await page.evaluate(() => { window.__uiUpdateCalls = 0; });
+  await sleep(1000);
+  const resCalls = await page.evaluate(() => window.__uiUpdateCalls);
+  check(resCalls >= 2, 'panel shown again: ui.update resumes', resCalls);
+  await page.evaluate(() => { RAIN.ui.update = window.__uiUpdateOrig; });
+
   const f1 = await page.evaluate(() => RAIN.stats().frame);
   await sleep(2000);
   const f2 = await page.evaluate(() => RAIN.stats().frame);
@@ -202,20 +238,161 @@ function check(c, m, x) { console.log((c ? '  ok   ' : '  FAIL ') + m + (x !== u
   await cb.setViewport({ width: 1280, height: 720 });
   cb.on('console', (m) => { if (m.type() === 'error') { errors.push(m.text()); console.log('   [error] ' + m.text()); } });
   cb.on('pageerror', (e) => { errors.push(e.message); console.log('   PAGEERROR ' + e.message); });
-  await cb.goto(BASE + '?capture=1&seed=3&bgfps=5', { waitUntil: 'load' });
+  await cb.goto(BASE + '?capture=1&seed=3&bgfps=5&bloomevery=2', { waitUntil: 'load' });
   await cb.waitForFunction(() => window.RAIN && (window.RAIN.ready || window.RAIN.error), { timeout: 120000 });
   const ca = await cb.evaluate(async () => {
     const r = [];
-    for (let k = 0; k < 2; k++) {
-      const before = RAIN.renderer.stats().backgroundRenders;
+    for (let k = 0; k < 4; k++) {
+      const before = RAIN.renderer.stats();
       await RAIN.advance(0.1);
-      r.push(RAIN.renderer.stats().backgroundRenders - before);
+      const after = RAIN.renderer.stats();
+      r.push([after.backgroundRenders - before.backgroundRenders, after.bloomRenders - before.bloomRenders]);
     }
     return r;
   });
-  check(ca[0] === 1 && ca[1] === 1, 'capture bgfps=5: each advance(0.1) raises backgroundRenders by 1', ca);
+  check(ca.every((x) => x[0] === 1), 'capture bgfps=5: each advance(0.1) raises backgroundRenders by 1', ca);
+  check(ca.every((x) => x[1] === 1), 'capture bloomevery=2: each advance(0.1) raises bloomRenders by 1', ca);
   check(await cb.evaluate(() => RAIN.error) === null, 'RAIN.error === null on capture bgfps page');
   await cb.close();
+
+  // Bloom interval: pass 8 is redrawn with the background and otherwise on every 2nd render.
+  const lp = await browser.newPage();
+  await lp.setViewport({ width: 1280, height: 720 });
+  lp.on('console', (m) => { if (m.type() === 'error') { errors.push(m.text()); console.log('   [error] ' + m.text()); } });
+  lp.on('pageerror', (e) => { errors.push(e.message); console.log('   PAGEERROR ' + e.message); });
+  await lp.goto(BASE + '?seed=3&warm=2&fps=60&bgfps=30&bloomevery=2&lightning=0', { waitUntil: 'load' });
+  await lp.waitForFunction(() => window.RAIN && (window.RAIN.ready || window.RAIN.error), { timeout: 120000 });
+
+  const INSTALL_LOG = `(() => {
+    const R = RAIN.renderer, orig = R.render; window.__log = [];
+    R.render = function (fi) { const b = this.backgroundRenders, m = this.bloomRenders; const r = orig.call(this, fi); window.__log.push([this.backgroundRenders - b, this.bloomRenders - m]); return r; };
+  })()`;
+  const PRIME = `(() => { const R = RAIN.renderer; for (let i = 0; i < 3; i++) { const b = R.bloomRenders; RAIN.advance(0); if (R.bloomRenders > b) return true; } return false; })()`;
+  const GRADIENT = `(() => {
+    const c = document.createElement('canvas');
+    c.width = 640; c.height = 360;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 640, 360);
+    gr.addColorStop(0, '#1b2a6b'); gr.addColorStop(0.5, '#c2477a'); gr.addColorStop(1, '#f2b950');
+    g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
+    return c;
+  })()`;
+
+  const bi2 = await lp.evaluate(() => ({ rain: RAIN.stats().bloomInterval, renderer: RAIN.renderer.stats().bloomInterval }));
+  check(bi2.rain === 2 && bi2.renderer === 2, 'stats().bloomInterval === 2 on both RAIN and renderer', bi2);
+
+  // Running at 60 fps, bgfps 30: the bloom is on every background render and skipped in between, never missing one.
+  await lp.evaluate(INSTALL_LOG);
+  await sleep(2000);
+  const runLog = await lp.evaluate(() => { const l = window.__log.slice(); delete RAIN.renderer.render; return l; });
+  const nbShare = runLog.filter((e) => e[1] === 0).length / runLog.length;
+  const bgNoBloom = runLog.filter((e) => e[0] === 1 && e[1] === 0).length;
+  let twoSkip = 0;
+  for (let i = 1; i < runLog.length; i++) if (runLog[i][1] === 0 && runLog[i - 1][1] === 0) twoSkip++;
+  console.log('   running log: ' + runLog.length + ' renders, no-bloom share ' + nbShare.toFixed(2));
+  check(runLog.length >= 90, 'bloom log: >= 90 renders in 2 s', runLog.length);
+  check(bgNoBloom === 0, 'bloom log: no render redraws the background without the bloom', bgNoBloom);
+  check(twoSkip === 0, 'bloom log: no two consecutive renders without bloom', twoSkip);
+  check(nbShare >= 0.35, 'bloom log: renders without bloom >= 35%', nbShare);
+
+  // Lightning forces the background, and the bloom with it, on (nearly) every render.
+  await lp.evaluate(INSTALL_LOG);
+  await lp.evaluate(() => RAIN.flash());
+  await sleep(500);
+  const flashLog = await lp.evaluate(() => { const l = window.__log.slice(); delete RAIN.renderer.render; return l; });
+  const flashShare = flashLog.length ? flashLog.filter((e) => e[1] === 1).length / flashLog.length : 0;
+  check(flashShare >= 0.8, 'flash: bloom drawn on >= 80% of the renders', { share: flashShare, renders: flashLog.length });
+  await sleep(3000);   // let the flash end
+
+  // Still image: no background redraws at all, so the bloom strictly alternates every 2nd render.
+  await lp.evaluate(`RAIN.renderer.setImage(${GRADIENT})`);
+  await sleep(300);
+  await lp.evaluate(INSTALL_LOG);
+  await sleep(1000);
+  const stillLog = await lp.evaluate(() => { const l = window.__log.slice(); delete RAIN.renderer.render; return l; });
+  const sBg = stillLog.filter((e) => e[0] === 1).length;
+  const sNo = stillLog.filter((e) => e[1] === 0).length / stillLog.length;
+  const sYes = 1 - sNo;
+  let sTwo = 0;
+  for (let i = 1; i < stillLog.length; i++) if (stillLog[i][1] === 0 && stillLog[i - 1][1] === 0) sTwo++;
+  check(sBg <= 1, 'still image: background redraws <= 1 over 1 s', sBg);
+  check(sTwo === 0, 'still image: no two consecutive renders without bloom', sTwo);
+  check(sNo >= 0.45 && sYes >= 0.45, 'still image: bloom alternates (both shares >= 45%)', { without: sNo, with: sYes });
+
+  // Suspended: exact synchronous counts.
+  await lp.evaluate(() => RAIN.setSuspended(true));
+  const plain = await lp.evaluate(() => {
+    const R = RAIN.renderer, b = R.bloomRenders;
+    for (let i = 0; i < 6; i++) RAIN.advance(0);
+    return R.bloomRenders - b;
+  });
+  check(plain === 3, 'suspended: 6 x advance(0) draws the bloom exactly 3 times', plain);
+  const forced = await lp.evaluate(() => {
+    const R = RAIN.renderer, b = R.bloomRenders;
+    for (const v of [0.31, 0.32, 0.33, 0.34]) RAIN.setParams({ fogAmount: v });
+    return R.bloomRenders - b;
+  });
+  check(forced === 4, 'suspended: 4 parameter changes draw the bloom exactly 4 times', forced);
+
+  const imgDelta = await lp.evaluate(`(() => {
+    ${PRIME};
+    const c = document.createElement('canvas');
+    c.width = 640; c.height = 360;
+    const g = c.getContext('2d');
+    g.fillStyle = '#123456'; g.fillRect(0, 0, 640, 360);
+    g.fillStyle = '#fedcba'; g.fillRect(100, 100, 200, 160);
+    const b = RAIN.renderer.bloomRenders;
+    RAIN.renderer.setImage(c);
+    RAIN.advance(0);
+    return RAIN.renderer.bloomRenders - b;
+  })()`);
+  check(imgDelta === 1, 'suspended: setImage + advance draws the bloom exactly once', imgDelta);
+
+  const clrDelta = await lp.evaluate(`(() => {
+    ${PRIME};
+    const b = RAIN.renderer.bloomRenders;
+    RAIN.renderer.clearImage();
+    RAIN.advance(0);
+    return RAIN.renderer.bloomRenders - b;
+  })()`);
+  check(clrDelta === 1, 'suspended: clearImage + advance draws the bloom exactly once', clrDelta);
+
+  const ctrlDelta = await lp.evaluate(`(() => {
+    ${PRIME};
+    const b = RAIN.renderer.bloomRenders;
+    RAIN.advance(0);
+    return RAIN.renderer.bloomRenders - b;
+  })()`);
+  check(ctrlDelta === 0, 'suspended: an unchanged redraw right after a bloom redraw skips it', ctrlDelta);
+
+  const wBefore = await lp.evaluate(() => RAIN.renderer.stats().width);
+  await lp.evaluate(`(() => { ${PRIME}; })()`);
+  await lp.evaluate(INSTALL_LOG);
+  await lp.setViewport({ width: 1000, height: 600 });
+  await sleep(500);
+  const rsz = await lp.evaluate(() => { const l = window.__log.slice(); delete RAIN.renderer.render; return { log: l, width: RAIN.renderer.stats().width }; });
+  check(rsz.log.length >= 1 && rsz.log[0][1] === 1, 'resize: the first render at the new size draws the bloom', rsz.log.slice(0, 3));
+  check(rsz.width !== wBefore, 'resize: renderer width changed', { before: wBefore, after: rsz.width });
+
+  // Back to running: setter clamps and the every-frame default.
+  await lp.evaluate(() => RAIN.setSuspended(false));
+  const rets = await lp.evaluate(() => [0, NaN, 2.4, 3, 100, 1].map((n) => RAIN.setBloomInterval(n)));
+  check(JSON.stringify(rets) === JSON.stringify([1, 1, 2, 3, 8, 1]), 'setBloomInterval returns clamped interval', rets);
+  check(await lp.evaluate(() => RAIN.stats().bloomInterval) === 1, 'stats().bloomInterval back to 1');
+  const e1 = await lp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().bloomRenders }));
+  await sleep(1000);
+  const e2 = await lp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().bloomRenders }));
+  check(e2.b - e1.b === e2.f - e1.f && e2.f - e1.f >= 45, 'interval 1: bloom delta === frame delta over 1 s', { frames: e2.f - e1.f, bloom: e2.b - e1.b });
+
+  // Background on every frame: the bloom follows it whatever the interval.
+  await lp.evaluate(() => { RAIN.setBloomInterval(2); RAIN.setBackgroundFps(0); });
+  await sleep(300);
+  const g1 = await lp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().bloomRenders }));
+  await sleep(500);
+  const g2 = await lp.evaluate(() => ({ f: RAIN.stats().frame, b: RAIN.renderer.stats().bloomRenders }));
+  check(g2.b - g1.b === g2.f - g1.f, 'background on every frame: the bloom follows it', { frames: g2.f - g1.f, bloom: g2.b - g1.b });
+  check(await lp.evaluate(() => RAIN.error) === null, 'RAIN.error === null on bloom page');
+  await lp.close();
 
   check(errors.length === 0, 'no console errors', errors);
   await browser.close();

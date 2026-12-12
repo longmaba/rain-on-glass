@@ -1,5 +1,5 @@
 /* Rain on Glass wallpaper bridge. The macOS app injects this at document end, after main.js has run.
- * Native -> page:  RainWallpaper.apply(state)   state = { params, maxFps, backgroundFps, suspended, background? }
+ * Native -> page:  RainWallpaper.apply(state)   state = { params, maxFps, backgroundFps, bloomInterval, suspended, background? }
  *                  background = { kind: 'image' | 'video', url }   (absent = the procedural city)
  * Page -> native:  webkit.messageHandlers.rain.postMessage({ type, ... })
  *                  type: 'ready' {width,height,seed} | 'error' {message} | 'background' {ok,url,message?} | 'log' {level,message}
@@ -76,6 +76,7 @@
     if (n) RAIN.setParams(diff);
     if (!was || was.maxFps !== state.maxFps) RAIN.setMaxFps(state.maxFps);
     if (!was || was.backgroundFps !== state.backgroundFps) RAIN.setBackgroundFps(state.backgroundFps);
+    if (!was || was.bloomInterval !== state.bloomInterval) RAIN.setBloomInterval(state.bloomInterval);
     const url = state.background ? state.background.url : null;
     const hadUrl = was && was.background ? was.background.url : null;
     if (url !== hadUrl) setBackground(state.background || null);

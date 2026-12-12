@@ -36,6 +36,14 @@ enum Quality: String, Codable, CaseIterable {
         }
     }
 
+    /// Between two background redraws the bloom is redrawn on every Nth frame and reused in between.
+    var bloomInterval: Int {
+        switch self {
+        case .low, .medium, .high: return 2
+        case .ultra: return 1
+        }
+    }
+
     /// Pixel ratio that makes the canvas's long side land on the render budget for a screen whose long
     /// side is `points` points, clamped to 0.5...2.0 and rounded to 2 decimals.
     func pixelRatio(forLongSidePoints points: Double) -> Double {

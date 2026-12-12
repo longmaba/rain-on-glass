@@ -14,6 +14,7 @@ struct PageState: Equatable, Encodable {
     var params: [String: Double]
     var maxFps: Int
     var backgroundFps: Double
+    var bloomInterval: Int
     var suspended: Bool
     var background: Background?
 
@@ -37,7 +38,7 @@ struct PageState: Equatable, Encodable {
     }
 
     func pageURL(seed: Int) -> URL {
-        var parts = ["ui=0", "seed=\(seed)", "fps=\(maxFps)", "bgfps=\(Self.format(backgroundFps))"]
+        var parts = ["ui=0", "seed=\(seed)", "fps=\(maxFps)", "bgfps=\(Self.format(backgroundFps))", "bloomevery=\(bloomInterval)"]
         for key in params.keys.sorted() {
             if let value = params[key] {
                 // audio is always written as 0: main.js only starts URL-requested audio from a user
@@ -61,6 +62,7 @@ struct PageState: Equatable, Encodable {
                                         pixelRatio: settings.quality.pixelRatio(forLongSidePoints: screenLongSide)),
             maxFps: settings.frameRate,
             backgroundFps: Double(settings.frameRate) / Double(settings.quality.backgroundDivisor),
+            bloomInterval: settings.quality.bloomInterval,
             suspended: suspendReason != nil,
             background: background
         )

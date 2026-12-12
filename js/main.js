@@ -11,11 +11,13 @@
  *   fps=<n>          cap the frame rate at n fps (1..240; default: every display refresh)
  *   bgfps=<n>        refresh the scene behind the glass (city, bokeh, fog blur) at n fps instead of
  *                    every frame; default: every frame
+ *   bloomevery=<n>   draw the bloom with the background and otherwise on every nth frame, reusing it in
+ *                    between (1..8); default: every frame; no effect while the background is drawn every frame
  *   <schema key>=v   any RG.PARAM_SCHEMA key, e.g. ?fogAmount=0.4&lightning=0
  *
  * window.RAIN = { ready, error, params, sim, renderer, ui, audio, capture, seed,
  *                 setParams(obj), advance(seconds) -> Promise, stats(), flash(), reset(), setPaused(bool),
- *                 setMaxFps(n), setSuspended(bool), setBackgroundFps(n) }
+ *                 setMaxFps(n), setSuspended(bool), setBackgroundFps(n), setBloomInterval(n) }
  */
 window.RG = window.RG || {};
 
@@ -41,6 +43,32 @@ window.RG = window.RG || {};
   let WARM = parseFloat(qs.get('warm'));
   if (!Number.isFinite(WARM)) WARM = 25;
   WARM = Math.max(0, Math.min(300, WARM));
+
+  // Buyers return from checkout with a customer session token in the URL. Keep it in localStorage
+  // (so the download card survives reloads) and strip it from the visible URL.
+  let orderInfo = null;
+  try {
+    let tok = qs.get('customer_session_token') || '';
+    let env = qs.get('env') === 'sandbox' ? 'sandbox' : '';
+    if (tok) {
+      try {
+        localStorage.setItem('rg-order-token', tok);
+        if (env) localStorage.setItem('rg-order-env', env);
+      } catch (_) { /* private mode */ }
+      qs.delete('customer_session_token');
+      qs.delete('env');
+      if (window.history && history.replaceState) {
+        const rest = qs.toString();
+        history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+      }
+    } else {
+      try {
+        tok = localStorage.getItem('rg-order-token') || '';
+        env = localStorage.getItem('rg-order-env') === 'sandbox' ? 'sandbox' : '';
+      } catch (_) { tok = ''; }
+    }
+    if (tok) orderInfo = { token: tok, env: env === 'sandbox' ? 'sandbox' : 'production' };
+  } catch (_) { /* the effect must never depend on this */ }
 
   // ---------------------------------------------------------------------------------------------
   // Seeded RNG (mulberry32). Every random decision in this file goes through rng().
@@ -86,7 +114,7 @@ window.RG = window.RG || {};
 
   // Persistent per-frame objects (no allocation in the loop)
   const frameInfo = { time: 0, dt: 0, frame: 0, lightning: 0, params: null, drops: null, droplets: null, stamps: null,
-    fullBackground: CAPTURE };   // capture mode refreshes the background every render: deterministic screenshots
+    fullBackground: CAPTURE };   // capture mode redraws the background, and with it the bloom, on every render
   // `paused` is an extra the UI understands (keeps its pause button in sync); contract fields first.
   const uiStats = { fps: 0, drops: 0, droplets: 0, sliding: 0, gpuMs: undefined, paused: false };
   const perf = { frames: 0, t0: 0, fps: 0, lowWindows: 0, startedAt: 0, adapted: false, lastUi: 0 };
@@ -110,6 +138,7 @@ window.RG = window.RG || {};
     setMaxFps,
     setSuspended,
     setBackgroundFps: (n) => (renderer ? renderer.setBackgroundFps(n) : 0),
+    setBloomInterval: (n) => (renderer ? renderer.setBloomInterval(n) : 1),
   };
   window.RAIN = RAIN;
 
@@ -447,9 +476,9 @@ window.RG = window.RG || {};
     }
   }
 
-  /** ui.update({ fps, drops, droplets, sliding, gpuMs, paused }) — reuses one object. */
+  /** ui.update({ fps, drops, droplets, sliding, gpuMs, paused }) — reuses one object. Not called while the UI is hidden. */
   function pushUiStats(fps) {
-    if (!ui) return;
+    if (!ui || !uiVisible) return;
     const s = sim.stats() || {};
     uiStats.fps = fps;
     uiStats.drops = s.drops | 0;
@@ -531,6 +560,7 @@ window.RG = window.RG || {};
       maxFps: frameInterval > 0 ? Math.round(1000 / frameInterval) : 0,
       lightning: Math.round(LN.value * 1000) / 1000,
       backgroundFps: renderer ? renderer.backgroundFps : 0,
+      bloomInterval: renderer ? renderer.bloomInterval : 1,
       seed: SEED,
       sim: sim ? sim.stats() : null,
       renderer: renderer ? renderer.stats() : null,
@@ -998,6 +1028,7 @@ window.RG = window.RG || {};
       renderer = new RG.Renderer(canvas, { preserveDrawingBuffer: CAPTURE, params });
       RAIN.renderer = renderer;
       renderer.setBackgroundFps(parseFloat(qs.get('bgfps')));
+      renderer.setBloomInterval(parseFloat(qs.get('bloomevery')));
       renderer.onContextLost = () => {
         showNotice('The graphics context was lost (GPU reset or driver update). Trying to restore it...');
       };
@@ -1014,7 +1045,9 @@ window.RG = window.RG || {};
       // UI is optional: a failure there must not take the effect down.
       if (typeof RG.UI === 'function') {
         try {
-          ui = new RG.UI({ params, schema: RG.PARAM_SCHEMA, presets: RG.PRESETS, onChange, onAction });
+          const buyMeta = (n) => { const m = document.querySelector('meta[name="' + n + '"]'); return m ? m.content.trim() : ''; };
+          ui = new RG.UI({ params, schema: RG.PARAM_SCHEMA, presets: RG.PRESETS, onChange, onAction,
+            store: { url: buyMeta('rg-buy-url'), price: buyMeta('rg-buy-price') }, order: orderInfo });
           RAIN.ui = ui;
         } catch (e) {
           ui = null;

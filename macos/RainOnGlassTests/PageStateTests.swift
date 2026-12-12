@@ -23,6 +23,8 @@ struct PageStateTests {
         // Default 60 fps + High (divisor 2): the scene behind the glass refreshes at 30 fps,
         // and a 2560-pt screen gets the full budget (ratio 1).
         #expect(query.contains("bgfps=30"))
+        // High reuses the bloom between background redraws: drawn on every 2nd frame.
+        #expect(query.contains("bloomevery=2"))
         #expect(query.contains("pixelRatio=1"))
         // Bool-safe: lightning must be a plain integer, not 1.0 (RG.parseParam bool handling).
         #expect(query.contains("lightning=1"))
@@ -55,9 +57,21 @@ struct PageStateTests {
         let object = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
         #expect((object["maxFps"] as? NSNumber)?.intValue == 60)
         #expect((object["backgroundFps"] as? NSNumber)?.doubleValue == 30)
+        #expect((object["bloomInterval"] as? NSNumber)?.intValue == 2)
         #expect((object["suspended"] as? NSNumber)?.boolValue == false)
         #expect(object["background"] == nil, "background must be omitted when nil")
         #expect((object["params"] as? [String: Any])?["rainIntensity"] as? Double == testSchema["rainIntensity"]!.def)
+    }
+
+    @Test func ultraDrawsBloomEveryFrame() {
+        withStore { defaults in
+            let settings = WallpaperSettings(schema: testSchema, defaults: defaults)
+            settings.quality = .ultra
+            let state = PageState.make(settings: settings, isPrimary: true, suspendReason: nil,
+                                       background: nil, screenLongSide: 2560)
+            #expect(state.bloomInterval == 1)
+            #expect((state.pageURL(seed: 7).query ?? "").contains("bloomevery=1"))
+        }
     }
 
     @Test func fractionalBackgroundRate() {

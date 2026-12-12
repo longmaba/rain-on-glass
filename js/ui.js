@@ -1,7 +1,9 @@
 /* Rain on Glass: control panel (RG.UI).
  *
  *   const ui = new RG.UI({ params, schema: RG.PARAM_SCHEMA, presets: RG.PRESETS,
- *                          onChange(key, value) {}, onAction(name, payload) {} });
+ *                          onChange(key, value) {}, onAction(name, payload) {},
+ *                          store: { url, price } });  // the Mac app: a buy card on top of the panel, only
+ *                                                     // when url starts with https://; no url, no card
  *   ui.update(stats)     // fps / drops / droplets / sliding / gpuMs (caller throttles, ~4 Hz)
  *   ui.refresh()         // re-read params into every control (never echoes onChange)
  *   ui.setVisible(bool)  ui.toggle()          // whole UI on/off ('H' is handled by main.js)
@@ -40,6 +42,8 @@ window.RG = window.RG || {};
     expand: '<path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/>',
     shrink: '<path d="M9 4.5V9H4.5M15 4.5V9h4.5M19.5 15H15v4.5M9 19.5V15H4.5"/>',
     soundOn: '<path d="M4.5 9.6H8l4.5-3.8v12.4L8 14.4H4.5z"/><path d="M15.6 9.3a4 4 0 0 1 0 5.4M18.1 6.8a7.6 7.6 0 0 1 0 10.4"/>',
+    desktop: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="1.8"/><path d="M8.5 19.5h7M12 16v3.5"/>',
+    download: '<path d="M12 4.5v10M7.8 10.8 12 15l4.2-4.2"/><path d="M4.8 16.8v1.9a1.8 1.8 0 0 0 1.8 1.8h10.8a1.8 1.8 0 0 0 1.8-1.8v-1.9"/>',
     soundOff: '<path d="M4.5 9.6H8l4.5-3.8v12.4L8 14.4H4.5z"/><path d="M16.2 9.8l4.4 4.4M20.6 9.8l-4.4 4.4"/>',
   };
   function icon(name) {
@@ -102,6 +106,8 @@ window.RG = window.RG || {};
       this.visible = true;
       this.collapsed = false;
       this.paused = false;
+      this.store = opts.store && /^https:\/\//.test(String(opts.store.url || '')) ? { url: String(opts.store.url), price: String(opts.store.price || '') } : null;
+      this.order = opts.order && opts.order.token ? { token: String(opts.order.token), env: opts.order.env === 'sandbox' ? 'sandbox' : 'production' } : null;
 
       this._uid = 'rg' + (instanceCount++ ? instanceCount : '');
       this._controls = [];             // { s, kind, input, val, row, dec, unit, origin, group }
@@ -128,6 +134,34 @@ window.RG = window.RG || {};
 
     // ================================================================ public API
     /** Live stats line. Accepts {fps, drops, droplets, sliding, gpuMs, paused} (nested sim/gpu shapes tolerated). */
+    // buyer download card: fetch the downloadable files for the customer session
+    async _loadOrder() {
+      const card = this._orderCard;
+      if (!card) return;
+      const sub = () => card.querySelector('.rg-buy-sub');
+      const title = () => card.querySelector('.rg-buy-title');
+      const api = this.order.env === 'sandbox' ? 'https://sandbox-api.polar.sh' : 'https://api.polar.sh';
+      try {
+        const r = await fetch(api + '/v1/customer-portal/downloadables/', { headers: { Authorization: 'Bearer ' + this.order.token } });
+        if (!r.ok) throw new Error('http ' + r.status);
+        const data = await r.json();
+        const items = (data && data.items) || [];
+        const file = items.map((it) => it && it.file).find((f) => f && f.download && f.download.url);
+        if (!file) throw new Error('no files yet');
+        const a = el('a', 'rg-buy rg-dl', { href: file.download.url,
+          'aria-label': 'Download Rain on Glass for Mac (' + (file.name || 'disk image') + ')' },
+          '<span class="rg-buy-ic">' + icon('download') + '</span>' +
+          '<span class="rg-buy-text"><span class="rg-buy-title">Download Rain on Glass for Mac</span>' +
+          '<span class="rg-buy-sub"></span></span>');
+        a.querySelector('.rg-buy-sub').textContent = (file.name || 'Download') + (file.size_readable ? ' \u00b7 ' + file.size_readable : '');
+        card.replaceWith(a);
+        this._orderCard = a;
+      } catch (e) {
+        card.classList.add('rg-dl-static');
+        if (sub()) sub().textContent = 'Your download link is in your email receipt.';
+      }
+    }
+
     update(stats) {
       if (!stats || typeof stats !== 'object') return;
       const sim = stats.sim && typeof stats.sim === 'object' ? stats.sim : null;
@@ -258,6 +292,29 @@ window.RG = window.RG || {};
 
       // ---- scrolling body
       const body = (this._body = el('div', 'rg-body'));
+
+      // a buyer returning from checkout gets a download card instead of the buy card
+      if (this.order) {
+        const sec = el('div', 'rg-sec rg-store');
+        const card = el('div', 'rg-buy rg-dl', { role: 'status' },
+          '<span class="rg-buy-ic">' + icon('download') + '</span>' +
+          '<span class="rg-buy-text"><span class="rg-buy-title">Rain on Glass for Mac</span>' +
+          '<span class="rg-buy-sub" aria-live="polite">Preparing your download\u2026</span></span>');
+        sec.appendChild(card);
+        body.appendChild(sec);
+        this._orderCard = card;
+        this._loadOrder();
+      } else if (this.store) {
+        const sec = el('div', 'rg-sec rg-store');
+        const buy = el('a', 'rg-buy', { href: this.store.url, target: '_blank', rel: 'noopener',
+          'aria-label': 'Buy Rain on Glass for Mac, a live wallpaper' + (this.store.price ? ', ' + this.store.price : '') + ' (opens the checkout in a new tab)' },
+          '<span class="rg-buy-ic">' + icon('desktop') + '</span>' +
+          '<span class="rg-buy-text"><span class="rg-buy-title">Rain on Glass for Mac</span>' +
+          '<span class="rg-buy-sub">Live desktop wallpaper</span></span>');
+        if (this.store.price) { const p = el('span', 'rg-buy-price'); p.textContent = this.store.price; buy.appendChild(p); }
+        sec.appendChild(buy);
+        body.appendChild(sec);
+      }
 
       // presets
       const names = Object.keys(this.presets);

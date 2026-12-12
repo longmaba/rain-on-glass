@@ -11,6 +11,8 @@
  *                                            forces a refresh for that frame (capture mode uses it). The
  *                                            time-based refresh only applies while the scene program in use
  *                                            reads u_time (a still image never does).
+ *   r.setBloomInterval(n)                    draw pass 8 (bloom) with the background and otherwise on every
+ *                                            nth render, reusing it in between; 1 = every render (default)
  *   r.resetFog()   r.stats()   r.finish()   r.setParams(params)   r.dispose()
  *   r.whenCompiled() -> Promise     (optional) resolves when all shader programs are linked
  *   r.onContextLost = fn()   r.onContextRestored = fn(errorOrNull)
@@ -161,6 +163,12 @@ window.RG = window.RG || {};
       const sigSchema = RG.PARAM_SCHEMA || [];
       for (let i = 0; i < sigSchema.length; i++) if (sigSchema[i].uniform) sigLen++;
       this._bgSig = new Float64Array(sigLen);
+
+      // Bloom (pass 8) is redrawn with the background and otherwise on every bloomInterval-th render; the
+      // renders in between reuse it (bloomUp[0] keeps its content).
+      this.bloomInterval = 1;          // 1 = on every render
+      this.bloomRenders = 0;
+      this._bloomAge = 0;              // renders since pass 8 last ran
 
       this._staticsValid = false;      // the baked glass patterns match the current target size
       // Whether the scene program of each mode reads u_time (reflected after linking; true until then,
@@ -366,6 +374,16 @@ window.RG = window.RG || {};
       return this.backgroundFps;
     }
 
+    /**
+     * Pass 8 (bloom) runs on every render that redraws the background and otherwise on every nth render;
+     * in between the last bloom is reused. 1/0/NaN/negative = every render. Returns the interval (1..8).
+     */
+    setBloomInterval(n) {
+      n = Math.round(+n);
+      this.bloomInterval = n > 1 ? Math.min(8, n) : 1;
+      return this.bloomInterval;
+    }
+
     setParams(params) {
       if (params) this.params = params;
     }
@@ -471,7 +489,8 @@ window.RG = window.RG || {};
       this._updateVideo();
       if (!this._staticsValid) this._bakeStatics();
 
-      if (this._backgroundDue(fi, params)) {
+      const background = this._backgroundDue(fi, params);
+      if (background) {
         this._passScene();                       // 1
         this._passBokeh(params);                 // 2
         this._passFogBlur();                     // 3
@@ -481,7 +500,14 @@ window.RG = window.RG || {};
       this._passFog(fi.stamps);                  // 5 + 6
       this._passComposite();                     // 7
       this._passInner();                         // 7b + 7c
-      this._passBloom();                         // 8
+      // Everything that changes the picture abruptly (capture mode, lightning, a parameter, a resize, a new
+      // image) redraws the background, so the bloom follows it; between two background redraws only the
+      // rain layer moves, and a reused bloom trails its highlights by at most bloomInterval - 1 frames.
+      if (background || ++this._bloomAge >= this.bloomInterval) {
+        this._passBloom();                       // 8
+        this._bloomAge = 0;
+        this.bloomRenders++;
+      }
       this._passFinal();                         // 9
 
       this.timer.end();
@@ -506,6 +532,8 @@ window.RG = window.RG || {};
         contextLost: this.lost,
         backgroundFps: this.backgroundFps,
         backgroundRenders: this.backgroundRenders,
+        bloomInterval: this.bloomInterval,
+        bloomRenders: this.bloomRenders,
         targets: t ? {
           scene: sz(t.scene), sceneLevels: t.scene.levels, bokeh: sz(t.bokeh), statics: sz(t.statics[0]),
           fogDown: t.fogDown.map(sz), fogUp8: sz(t.fogUp8), fogBlur: sz(t.fogBlur),

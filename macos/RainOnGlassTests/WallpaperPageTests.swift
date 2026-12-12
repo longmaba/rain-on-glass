@@ -61,6 +61,7 @@ struct WallpaperPageTests {
             var state = PageState(params: settings.pageParams(audioOn: audioOn, pixelRatio: settings.quality.pixelRatio(forLongSidePoints: 2560)),
                                   maxFps: options.frameRate,
                                   backgroundFps: Double(options.frameRate) / Double(settings.quality.backgroundDivisor),
+                                  bloomInterval: settings.quality.bloomInterval,
                                   suspended: options.suspended,
                                   background: options.background)
             if lightningOff { state.params["lightning"] = 0 }
@@ -133,13 +134,16 @@ struct WallpaperPageTests {
         #expect(await Self.evalDouble(fixture.page, "RAIN.params.rainIntensity") == 0.95)
         #expect(await Self.evalInt(fixture.page, "RAIN.stats().maxFps") == 30)
         #expect(await Self.evalInt(fixture.page, "RAIN.stats().backgroundFps") == 15)  // fixture: 30 fps, High (every 2nd frame)
+        #expect(await Self.evalInt(fixture.page, "RAIN.stats().bloomInterval") == 2)
         let display = await Self.evalString(fixture.page,
             "getComputedStyle(document.getElementById('ui-root')).display")
         #expect(display == "none")
         // The bridge pushes backgroundFps changes through RAIN.setBackgroundFps.
         fixture.page.apply(Self.makeState { $0.preset = "Downpour"; $0.quality = .ultra })
         let ultra = await Self.waitFor(5) {
-            await Self.evalInt(fixture.page, "RAIN.stats().backgroundFps") == 30
+            let fps = await Self.evalInt(fixture.page, "RAIN.stats().backgroundFps")
+            let bloom = await Self.evalInt(fixture.page, "RAIN.stats().bloomInterval")
+            return fps == 30 && bloom == 1
         }
         #expect(ultra)
     }
@@ -235,14 +239,41 @@ struct WallpaperPageTests {
         try? await Task.sleep(for: .milliseconds(300))
         let f1 = await Self.evalInt(fixture.page, "RAIN.stats().frame")
         let b1 = await Self.evalInt(fixture.page, "RAIN.renderer.stats().backgroundRenders")
+        let m1 = await Self.evalInt(fixture.page, "RAIN.renderer.stats().bloomRenders")
         try? await Task.sleep(for: .seconds(2))
         let f2 = await Self.evalInt(fixture.page, "RAIN.stats().frame")
         let b2 = await Self.evalInt(fixture.page, "RAIN.renderer.stats().backgroundRenders")
-        let frames = f2 - f1, background = b2 - b1
-        print("T5b: frames over 2 s at 60 fps: \(frames), background renders: \(background)")
+        let m2 = await Self.evalInt(fixture.page, "RAIN.renderer.stats().bloomRenders")
+        let frames = f2 - f1, background = b2 - b1, bloom = m2 - m1
+        print("T5b: frames over 2 s at 60 fps: \(frames), background renders: \(background), bloom renders: \(bloom)")
         #expect(frames >= 70)
         #expect(background >= Int((Double(frames) * 0.4).rounded(.down)) && background <= Int((Double(frames) * 0.6).rounded(.up) + 0.5),
                 "background renders must be 40-60% of the frame delta (every 2nd frame), got \(background) of \(frames)")
+        #expect(bloom >= Int((Double(frames) * 0.4).rounded(.down)) && bloom <= Int((Double(frames) * 0.6).rounded(.up) + 0.5),
+                "bloom renders must be 40-60% of the frame delta (every 2nd frame), got \(bloom) of \(frames)")
+    }
+
+    // MARK: T5c bloom interval
+
+    @Test func t5cBloomInterval() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        // Suspended, so only the redraws below render; lightning off, a flash would redraw the bloom every frame.
+        fixture.page.load(Self.makeState(lightningOff: true) { $0.suspended = true })
+        let phase = await Self.waitForPhase(fixture.page, 60)
+        #expect(phase == .ready)
+        let suspended = await Self.waitFor(5) { await Self.evalBool(fixture.page, "RAIN.stats().suspended") }
+        #expect(suspended)
+        #expect(await Self.evalInt(fixture.page, "RAIN.stats().bloomInterval") == 2)
+        // Unchanged redraws: the bloom is drawn on every 2nd one.
+        let plain = await Self.evalInt(fixture.page,
+            "(() => { const R = RAIN.renderer, b = R.bloomRenders; for (let i = 0; i < 6; i++) RAIN.advance(0); return R.bloomRenders - b; })()")
+        #expect(plain == 3)
+        // A parameter change redraws the background, and the bloom with it, every time.
+        let forced = await Self.evalInt(fixture.page,
+            "(() => { const R = RAIN.renderer, b = R.bloomRenders; for (const v of [0.31, 0.32, 0.33, 0.34]) RAIN.setParams({ fogAmount: v }); return R.bloomRenders - b; })()")
+        #expect(forced == 4)
+        #expect(await Self.evalBool(fixture.page, "RAIN.error === null"))
     }
 
     // MARK: T6 image background

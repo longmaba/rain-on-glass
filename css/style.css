@@ -380,6 +380,39 @@ html, body {
   color: var(--rg-faint);
 }
 
+/* ---------------------------------------------------------------- the Mac app */
+.rg-store { padding-top: 12px; padding-bottom: 2px; }
+.rg-buy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--rg-radius-sm);
+  border: 1px solid rgba(var(--rg-accent-rgb), 0.28);
+  background: linear-gradient(180deg, rgba(var(--rg-accent-rgb), 0.16), rgba(var(--rg-accent-rgb), 0.07));
+  color: var(--rg-text);
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+}
+.rg-buy:hover { border-color: rgba(var(--rg-accent-rgb), 0.5); background: linear-gradient(180deg, rgba(var(--rg-accent-rgb), 0.22), rgba(var(--rg-accent-rgb), 0.1)); }
+.rg-buy:active { transform: scale(0.985); }
+div.rg-buy { cursor: default; }
+div.rg-buy:hover { border-color: rgba(var(--rg-accent-rgb), 0.28); background: linear-gradient(180deg, rgba(var(--rg-accent-rgb), 0.16), rgba(var(--rg-accent-rgb), 0.07)); }
+.rg-buy-ic .rg-ic { display: block; width: 20px; height: 20px; color: var(--rg-accent); }
+.rg-buy-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
+.rg-buy-title { font-size: 12.5px; font-weight: 600; }
+.rg-buy-sub { font-size: 11px; color: var(--rg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-buy-price {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--rg-accent);
+  color: #0d1218;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------------------------------------------------------------- preset chips */
 .rg-chips { display: flex; flex-wrap: wrap; gap: 6px 5px; }
 .rg-chip {
@@ -773,6 +806,7 @@ html, body {
 
 @media (forced-colors: active) {
   .rg-panel, .rg-fab { border: 1px solid CanvasText; }
+  .rg-buy { border: 1px solid CanvasText; }
   .rg-switch { border: 1px solid CanvasText; }
   .rg-switch:checked { background: Highlight; }
 }

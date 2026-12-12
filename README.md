@@ -29,7 +29,8 @@ On Windows, the first load spends about 5 s compiling shaders. Chrome caches the
 - The panel has presets (Night drizzle, Downpour, After the storm, Fogged window, Windy squall) and every parameter.
   Double-click a slider label to reset it.
 - URL parameters: `?preset=Downpour`, `?seed=7`, `?ui=0`, `?warm=25` (pre-warm seconds), `?fps=30`
-  (frame-rate cap), `?bgfps=20` (background refresh rate), and any parameter key, e.g. `?fogAmount=0.5&dropSize=1.3`.
+  (frame-rate cap), `?bgfps=20` (background refresh rate), `?bloomevery=2` (reuse the bloom between
+  background refreshes), and any parameter key, e.g. `?fogAmount=0.5&dropSize=1.3`.
 - **Layer view:** `?layerView=1..5` (or the Quality panel) shows a single intermediate layer: 1 the sharp
   city, 2 its bokeh, 3 the mist map, 4 the water drops as a normal map, 5 the raw composite.
 
@@ -63,12 +64,23 @@ It stops drawing while the screen is locked or asleep, and optionally on battery
 cd macos
 make run        # build (Release) and open build/Rain on Glass.app
 make test       # unit + WebKit integration tests
+make dmg        # Developer ID signed build/Rain-on-Glass-<version>.dmg
 make project && open RainOnGlass.xcodeproj
 ```
 
 It needs macOS 14+, Xcode 26+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); the
 Xcode project is generated from `macos/project.yml`. The app bundles `index.html`, `css/` and `js/` at build
 time and drives the page through `window.RAIN` (`setParams`, `setMaxFps`, `setSuspended`).
+
+`make dmg` signs with the Developer ID certificate in your keychain (`SIGN_IDENTITY` picks one by name).
+`make dist` builds fresh from source, notarizes and staples the app through the Apple ID signed into
+Xcode (no separate notarytool profile needed) and packs it into a signed disk image.
+
+The store is [Polar](https://polar.sh) (merchant of record): a $4.99 one-time product whose download
+benefit is the disk image. The panel shows a buy card linking to the checkout (`rg-buy-url` in
+`index.html`). After paying, buyers land back here with a customer session token and the card turns into
+their download; Polar also emails them the link. The catalog is rebuilt by
+`tools/polar-setup.py` (tokens and state stay outside the repo in `~/.config/rain-on-glass-polar/`).
 
 ## The film
 
